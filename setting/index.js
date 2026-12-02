@@ -1,4 +1,3 @@
-import { gettext } from 'i18n';
 import { CFG_KEY, DEFAULT_CFG } from '../shared/constants';
 import { QUICK_CITIES } from './cities';
 
@@ -7,7 +6,7 @@ import { QUICK_CITIES } from './cities';
 AppSettingsPage({
   build(props) {
     try {
-      console.log('[riders] settings: build start, gettext=' + (typeof gettext));
+      console.log('[riders] settings: build start');
     } catch (e) {}
     try {
       return this.buildInner(props);
