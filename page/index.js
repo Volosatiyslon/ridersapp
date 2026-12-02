@@ -99,18 +99,33 @@ Page({
   },
 
   renderHelpButton() {
+    // нижний ряд: легенда и настройки
     createWidget(widget.BUTTON, {
-      x: (W - px(40)) / 2,
+      x: px(110),
       y: px(420),
-      w: px(40),
+      w: px(110),
       h: px(40),
-      text_size: px(20),
+      text_size: px(18),
       radius: px(20),
       normal_color: 0x161719,
       press_color: 0x2a2b30,
       text: '?',
       click_func: () => {
         push({ url: 'page/legend' });
+      },
+    });
+    createWidget(widget.BUTTON, {
+      x: px(240),
+      y: px(420),
+      w: px(130),
+      h: px(40),
+      text_size: px(15),
+      radius: px(20),
+      normal_color: 0x161719,
+      press_color: 0x2a2b30,
+      text: 'НАСТРОЙКИ',
+      click_func: () => {
+        push({ url: 'page/settings' });
       },
     });
   },

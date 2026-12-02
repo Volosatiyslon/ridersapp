@@ -17,6 +17,30 @@ function readCfg() {
   }
 }
 
+// Записать конфиг (например, пришедший с часов), сохранив ключи API из телефонных настроек
+function writeCfg(patch) {
+  const merged = Object.assign({}, readCfg(), patch);
+  try {
+    settings.settingsStorage.setItem(CFG_KEY, JSON.stringify(merged));
+  } catch (e) {
+    // ignore
+  }
+  return merged;
+}
+
+// Сбросить кеш погоды (меняется город/режим гео)
+function invalidateCache() {
+  try {
+    settings.settingsStorage.removeItem(CACHE_KEY);
+  } catch (e) {
+    try {
+      settings.settingsStorage.setItem(CACHE_KEY, JSON.stringify({ ts: 0 }));
+    } catch (e2) {
+      // ignore
+    }
+  }
+}
+
 function readCache() {
   try {
     const raw = settings.settingsStorage.getItem(CACHE_KEY);
@@ -426,4 +450,4 @@ function assemble(cfg, info, cache) {
   };
 }
 
-export { buildData };
+export { buildData, readCfg, writeCfg, invalidateCache };

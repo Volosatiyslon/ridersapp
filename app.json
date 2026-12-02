@@ -5,8 +5,8 @@
     "appName": "RidersApp",
     "appType": "app",
     "version": {
-      "code": 8,
-      "name": "1.0.7"
+      "code": 9,
+      "name": "1.0.8"
     },
     "icon": "icon.png",
     "vender": "ridersapp",
@@ -29,7 +29,8 @@
         "page": {
           "pages": [
             "page/index",
-            "page/legend"
+            "page/legend",
+            "page/settings"
           ]
         },
         "app-widget": {

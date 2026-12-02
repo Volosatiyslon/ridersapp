@@ -8,6 +8,8 @@ export const COLOR_WHITE = 0xffffff;
 export const COLOR_GRAY = 0x8e8e93;
 
 export const METHOD_GET_DATA = "GET_DATA";
+export const METHOD_GET_CFG = "GET_CFG";
+export const METHOD_SET_CFG = "SET_CFG";
 
 // Дефолтная конфигурация, пока пользователь не открыл настройки
 export const DEFAULT_CFG = {

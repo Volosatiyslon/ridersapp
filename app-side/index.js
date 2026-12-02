@@ -1,6 +1,6 @@
 import { MessageBuilder } from '../shared/message-side';
-import { buildData } from './weather';
-import { METHOD_GET_DATA } from '../shared/constants';
+import { buildData, readCfg, writeCfg, invalidateCache } from './weather';
+import { METHOD_GET_DATA, METHOD_GET_CFG, METHOD_SET_CFG } from '../shared/constants';
 
 const messageBuilder = new MessageBuilder();
 
@@ -12,6 +12,7 @@ AppSideService({
     messageBuilder.on('request', (ctx) => {
       const jsonRpc = messageBuilder.buf2Json(ctx.request.payload);
       console.log('riders side: request ' + jsonRpc.method);
+
       if (jsonRpc.method === METHOD_GET_DATA) {
         buildData()
           .then((data) => {
@@ -22,6 +23,17 @@ AppSideService({
             console.log('riders side: fail ' + (e && e.message ? e.message : String(e)));
             ctx.response({ data: { result: { ok: false, error: String(e) } } });
           });
+      } else if (jsonRpc.method === METHOD_GET_CFG) {
+        ctx.response({ data: { result: { ok: true, cfg: readCfg() } } });
+      } else if (jsonRpc.method === METHOD_SET_CFG) {
+        const before = readCfg();
+        const patch = jsonRpc.params || {};
+        const merged = writeCfg(patch);
+        if (merged.city !== before.city || !!merged.geoAuto !== !!before.geoAuto) {
+          invalidateCache();
+          console.log('riders side: cache invalidated (city/geo changed)');
+        }
+        ctx.response({ data: { result: { ok: true, cfg: merged } } });
       }
     });
   },
