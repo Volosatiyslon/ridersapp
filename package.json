@@ -1,0 +1,10 @@
+{
+  "name": "ridersapp",
+  "version": "1.0.0",
+  "description": "Moto season countdown and ride weather forecast for Zepp OS",
+  "main": "app.js",
+  "license": "MIT",
+  "devDependencies": {
+    "@zeppos/device-types": "^2.0.0"
+  }
+}
