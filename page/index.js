@@ -1,4 +1,4 @@
-import { createWidget, widget, align, text_style } from '@zos/ui';
+import { createWidget, widget, align, text_style, prop } from '@zos/ui';
 import { px } from '@zos/utils';
 import { push, replace } from '@zos/router';
 import {
@@ -46,7 +46,7 @@ function centerText(text, y, h, size, color) {
 Page({
   build() {
     createWidget(widget.FILL_RECT, { x: 0, y: 0, w: W, h: W, color: COLOR_BG });
-    centerText('Загрузка…', 220, 40, 24, COLOR_GRAY);
+    this.loadingW = centerText('Загрузка…', 220, 40, 24, COLOR_GRAY);
 
     const builder = getApp()._options.globalData.messageBuilder;
     builder
@@ -63,7 +63,19 @@ Page({
       .catch(() => this.renderError('TIMEOUT'));
   },
 
+  hideLoading() {
+    if (this.loadingW) {
+      try {
+        this.loadingW.setProperty(prop.TEXT, '');
+      } catch (e) {
+        // на всякий случай: если setProperty недоступен, просто сдвигаем
+        this.loadingW.setProperty(prop.Y, -100);
+      }
+    }
+  },
+
   renderError(reason) {
+    this.hideLoading();
     centerText('Нет данных', 178, 40, 28, COLOR_WHITE);
     centerText(String(reason || ''), 225, 26, 16, 0xff9f0a);
     centerText('Проверь интернет на телефоне', 258, 26, 14, COLOR_GRAY);
@@ -101,9 +113,15 @@ Page({
   },
 
   renderData(data) {
-    const city = (data.city || '').toUpperCase();
-    if (data.state === 'on') this.renderSeason(data);
-    else this.renderOffseason(data, city);
+    this.hideLoading();
+    // показывать погоду вне сезона (переключатель в настройках, по умолчанию вкл)
+    const preview = data.showWeatherOffseason !== false;
+    if (data.state === 'on') this.renderSeason(data, false);
+    else if (preview) this.renderSeason(data, true);
+    else {
+      const city = (data.city || '').toUpperCase();
+      this.renderOffseason(data, city);
+    }
     this.renderHelpButton();
   },
 
@@ -115,11 +133,11 @@ Page({
     centerText('старт ' + (data.seasonStart || ''), 372, 26, 18, COLOR_GRAY);
   },
 
-  // Сезон идёт: дней до конца + три плашки прогноза.
+  // Сезон идёт (или предпросмотр вне сезона): дней до конца/начала + три плашки.
   // В круг вписан невидимый квадрат (336x336), в нём — три
   // горизонтальные плашки, каждая окрашена в цвет прогноза.
-  renderSeason(data) {
-    centerText('ДО КОНЦА СЕЗОНА', 16, 20, 13, COLOR_GRAY);
+  renderSeason(data, preview) {
+    centerText(preview ? 'ДО НАЧАЛА СЕЗОНА' : 'ДО КОНЦА СЕЗОНА', 16, 20, 13, COLOR_GRAY);
     centerText(data.days + ' ' + daysWord(data.days), 30, 48, 38, COLOR_WHITE);
 
     const sqX = (W - px(252)) / 2;

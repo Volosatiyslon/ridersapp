@@ -415,6 +415,7 @@ function assemble(cfg, info, cache) {
     seasonStart: cfg.seasonStart,
     seasonEnd: cfg.seasonEnd,
     city: (cache && cache.geoCity) || cfg.city,
+    showWeatherOffseason: cfg.showWeatherOffseason !== false,
     forecasts: [cache.wx.three, cache.wx.today, cache.wx.tomorrow],
   };
 }
