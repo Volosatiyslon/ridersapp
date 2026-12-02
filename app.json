@@ -5,8 +5,8 @@
     "appName": "RidersApp",
     "appType": "app",
     "version": {
-      "code": 4,
-      "name": "1.0.3"
+      "code": 5,
+      "name": "1.0.4"
     },
     "icon": "icon.png",
     "vender": "ridersapp",
@@ -36,6 +36,18 @@
           "widgets": [
             {
               "path": "app-widget/index",
+              "icon": "icon.png",
+              "name": "RidersApp",
+              "runtime": {
+                "type": "js"
+              }
+            }
+          ]
+        },
+        "secondary-widget": {
+          "widgets": [
+            {
+              "path": "secondary-widget/index",
               "icon": "icon.png",
               "name": "RidersApp",
               "runtime": {

@@ -64,13 +64,16 @@ Page({
   },
 
   hideLoading() {
-    if (this.loadingW) {
-      try {
-        this.loadingW.setProperty(prop.TEXT, '');
-      } catch (e) {
-        // на всякий случай: если setProperty недоступен, просто сдвигаем
-        this.loadingW.setProperty(prop.Y, -100);
-      }
+    if (!this.loadingW) return;
+    try {
+      this.loadingW.setProperty(prop.TEXT, '');
+    } catch (e) {
+      // setProperty(TEXT) недоступен
+    }
+    try {
+      this.loadingW.setProperty(prop.Y, 600);
+    } catch (e) {
+      // сдвиг за экран тоже недоступен
     }
   },
 
