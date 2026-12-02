@@ -1,12 +1,12 @@
 {
-  "configVersion": "v2",
+  "configVersion": "v3",
   "app": {
     "appId": 1000002,
     "appName": "RidersApp",
     "appType": "app",
     "version": {
-      "code": 7,
-      "name": "1.0.6"
+      "code": 8,
+      "name": "1.0.7"
     },
     "icon": "icon.png",
     "vender": "ridersapp",
@@ -18,13 +18,13 @@
   ],
   "runtime": {
     "apiVersion": {
-      "compatible": "2.0.0",
-      "target": "2.0.0",
-      "minVersion": "2.0"
+      "compatible": "3.0.0",
+      "target": "3.0.0",
+      "minVersion": "3.0"
     }
   },
   "targets": {
-    "common": {
+    "default": {
       "module": {
         "page": {
           "pages": [
@@ -40,7 +40,8 @@
               "name": "RidersApp",
               "runtime": {
                 "type": "js"
-              }
+              },
+              "preview": "preview.png"
             }
           ]
         },
@@ -52,7 +53,8 @@
               "name": "RidersApp",
               "runtime": {
                 "type": "js"
-              }
+              },
+              "preview": "preview.png"
             }
           ]
         },
@@ -65,8 +67,8 @@
       },
       "platforms": [
         {
-          "name": "rocky",
-          "deviceSource": 10551552
+          "st": "r",
+          "dw": 480
         }
       ],
       "designWidth": 480
