@@ -51,7 +51,7 @@ Page({
 
     const builder = getApp()._options.globalData.messageBuilder;
     builder
-      .request({ method: METHOD_GET_DATA }, { timeout: 8000 })
+      .request({ method: METHOD_GET_DATA }, { timeout: 15000 })
       .then((resp) => {
         // MessageBuilder отдаёт тело ответа как {result: ...}
         const data = resp && (resp.result || (resp.data && resp.data.result));
@@ -80,9 +80,10 @@ Page({
 
   renderError(reason) {
     this.hideLoading();
-    centerText('Нет данных', 178, 40, 28, COLOR_WHITE);
-    centerText(String(reason || ''), 225, 26, 16, 0xff9f0a);
-    centerText('Проверь интернет на телефоне', 258, 26, 14, COLOR_GRAY);
+    centerText('Нет данных', 160, 40, 26, COLOR_WHITE);
+    centerText(String(reason || ''), 205, 24, 15, 0xff9f0a);
+    centerText('Проверь интернет на телефоне', 235, 22, 13, COLOR_GRAY);
+    this.renderHelpButton();
     createWidget(widget.BUTTON, {
       x: (W - px(220)) / 2,
       y: px(285),
