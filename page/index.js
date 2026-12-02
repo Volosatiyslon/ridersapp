@@ -53,15 +53,19 @@ Page({
       .request({ method: METHOD_GET_DATA }, { timeout: 8000 })
       .then((resp) => {
         const data = resp && resp.data && resp.data.result;
-        if (!data || !data.ok) return this.renderError();
+        if (!data || !data.ok) {
+          const err = (data && data.error) || 'NO_DATA';
+          return this.renderError(err);
+        }
         this.renderData(data);
       })
-      .catch(() => this.renderError());
+      .catch(() => this.renderError('TIMEOUT'));
   },
 
-  renderError() {
-    centerText('Нет данных', 190, 40, 28, COLOR_WHITE);
-    centerText('Проверь интернет на телефоне', 235, 26, 15, COLOR_GRAY);
+  renderError(reason) {
+    centerText('Нет данных', 178, 40, 28, COLOR_WHITE);
+    centerText(String(reason || ''), 225, 26, 16, 0xff9f0a);
+    centerText('Проверь интернет на телефоне', 258, 26, 14, COLOR_GRAY);
     createWidget(widget.BUTTON, {
       x: (W - px(220)) / 2,
       y: px(285),

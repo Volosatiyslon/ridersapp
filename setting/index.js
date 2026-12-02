@@ -5,6 +5,19 @@ import { QUICK_CITIES } from './cities';
 // Компоненты View/Text/TextInput/Toggle/Button — глобальные для settings-страницы.
 AppSettingsPage({
   build(props) {
+    try {
+      return this.buildInner(props);
+    } catch (e) {
+      console.log('riders settings: crash ' + (e && e.message ? e.message : String(e)));
+      return View({ style: { padding: '10px' } }, [
+        Text({
+          style: { fontSize: '14px', color: '#b3261e' },
+        }, ['Ошибка настроек: ' + String(e)]),
+      ]);
+    }
+  },
+
+  buildInner(props) {
     const storage = props.settingsStorage;
 
     let cfg = Object.assign({}, DEFAULT_CFG);
@@ -22,7 +35,6 @@ AppSettingsPage({
 
     const sectionTitle = (text) =>
       Text({
-        paragraph: false,
         style: {
           fontSize: '13px',
           fontWeight: '700',
@@ -46,7 +58,6 @@ AppSettingsPage({
           },
         }),
         Text({
-          paragraph: false,
           style: { fontSize: '11px', color: '#8e8e93', margin: '2px 4px 0 4px' },
         }, [label]),
       ]);
@@ -78,7 +89,6 @@ AppSettingsPage({
         Toggle({
           label: 'Определять по телефону (IP)',
           value: !!cfg.geoAuto,
-          subStyle: { color: '#8e8e93', fontSize: '11px' },
           onChange: (v) => save({ geoAuto: !!v }),
         }),
         textField('Город (точность прогноза — город)', cfg.city, (v) =>

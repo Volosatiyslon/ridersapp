@@ -364,25 +364,29 @@ async function buildData() {
 
   if (!cacheFresh || cityChanged) {
     const loc = await resolveLocation(cfg, cache);
+    console.log('riders side: loc ' + JSON.stringify(loc));
     const sources = [];
 
     try {
       sources.push(await fetchOpenMeteo(loc));
+      console.log('riders side: open-meteo ok');
     } catch (e) {
-      // базовый источник недоступен — продолжаем с остальными
+      console.log('riders side: open-meteo fail ' + (e && e.message ? e.message : String(e)));
     }
     if (cfg.yandexKey) {
       try {
         sources.push(await fetchYandex(loc, cfg.yandexKey));
+        console.log('riders side: yandex ok');
       } catch (e) {
-        // источник с ключом недоступен — пропускаем
+        console.log('riders side: yandex fail ' + (e && e.message ? e.message : String(e)));
       }
     }
     if (cfg.gismeteoKey) {
       try {
         sources.push(await fetchGismeteo(loc, cfg.gismeteoKey));
+        console.log('riders side: gismeteo ok');
       } catch (e) {
-        // источник с ключом недоступен — пропускаем
+        console.log('riders side: gismeteo fail ' + (e && e.message ? e.message : String(e)));
       }
     }
 
