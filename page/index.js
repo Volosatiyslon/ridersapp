@@ -135,9 +135,14 @@ Page({
     this.hideLoading();
     // сохраняем последний ответ для карточки (она рисует из кеша часов)
     try {
-      fs.writeFileSync({ path: 'riders_last.json', data: JSON.stringify(data) });
+      fs.writeFileSync({
+        path: 'riders_last.json',
+        data: JSON.stringify(data),
+        options: { encoding: 'utf8' },
+      });
+      console.log('[riders] main: cache write ok');
     } catch (e) {
-      // хранилище недоступно — карточка покажет НЕТ ДАННЫХ
+      console.log('[riders] main: cache write fail ' + String(e).slice(0, 60));
     }
     // показывать погоду вне сезона (переключатель в настройках, по умолчанию вкл)
     const preview = data.showWeatherOffseason !== false;

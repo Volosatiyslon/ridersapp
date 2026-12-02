@@ -104,7 +104,12 @@ Page({
       this.save({ geoAuto: v });
     });
 
-    // города 2x4, геометрия под круг
+    // города 2x4 — только когда геолокация по IP выключена
+    if (this.state.geoAuto) {
+      centerText('Город определится по IP', 210, 26, 15, COLOR_GRAY);
+      return;
+    }
+
     centerText('ГОРОД', 188, 20, 14, COLOR_GRAY);
     const colW = px(120);
     const rowH = px(42);

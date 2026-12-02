@@ -82,16 +82,41 @@ export function renderFallback(w, h, oy, reason) {
 
 // Карточка рисует данные из кеша часов (riders_last.json) — без запросов по BLE,
 // которые в контексте карточки могут не возвращаться.
+function readCache() {
+  try {
+    const asText = fs.readFileSync({
+      path: 'riders_last.json',
+      options: { encoding: 'utf8' },
+    });
+    if (asText != null) {
+      console.log('[riders] card: cache utf8 len=' + String(asText).length);
+      return JSON.parse(asText);
+    }
+  } catch (e) {
+    console.log('[riders] card: cache utf8 fail ' + String(e).slice(0, 40));
+  }
+  try {
+    const asBuf = fs.readFileSync({ path: 'riders_last.json' });
+    if (asBuf != null) {
+      const text = typeof asBuf === 'string' ? asBuf : String.fromCharCode.apply(null, new Uint8Array(asBuf));
+      console.log('[riders] card: cache buf len=' + text.length);
+      return JSON.parse(text);
+    }
+  } catch (e) {
+    console.log('[riders] card: cache buf fail ' + String(e).slice(0, 40));
+  }
+  return null;
+}
+
 export function bootCard(w, h, oy) {
   console.log('[riders] card: boot ' + w + 'x' + h + ' oy=' + oy);
   drawBase(w, h, oy);
 
   let data = null;
   try {
-    const raw = fs.readFileSync({ path: 'riders_last.json', options: { encoding: 'utf8' } });
-    data = JSON.parse(typeof raw === 'string' ? raw : String(raw));
+    data = readCache();
   } catch (e) {
-    console.log('[riders] card: no cache');
+    console.log('[riders] card: cache parse fail');
   }
 
   if (data && data.ok) {
@@ -99,7 +124,7 @@ export function bootCard(w, h, oy) {
     if (data.state === 'on') renderForecast(data, w, h, oy);
     else renderCountdown(data, w, h, oy);
   } else {
-    console.log('[riders] card: render fallback');
+    console.log('[riders] card: render fallback (откройте приложение, чтобы обновить данные)');
     renderFallback(w, h, oy, '');
   }
 }
