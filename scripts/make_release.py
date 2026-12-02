@@ -9,6 +9,7 @@ packageInfo.mode=preview в обоих бандлах, пересчитывае�
 Запуск после сборки:  python3 scripts/make_release.py [путь_к_zab]
 """
 import hashlib
+import io
 import json
 import os
 import sys
@@ -30,9 +31,7 @@ def latest_zab():
 
 def read_zip_bytes(data):
     """Читает zip из байтов в словарь {имя: байты}."""
-    with zipfile.ZipFile(os.path.join(TMP, 'in.bin'), 'w', zipfile.ZIP_DEFLATED) as z:
-        z.writestr('in.bin', data)
-    with zipfile.ZipFile(os.path.join(TMP, 'in.bin')) as z:
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
         return {i.filename: z.read(i.filename) for i in z.infolist()}
 
 
@@ -56,14 +55,12 @@ def verify(out_path):
         manifest = json.loads(zab.read('manifest.json'))
         zpk_data = zab.read(manifest['zpks'][0]['name'])
     assert manifest['zpks'][0]['md5'] == hashlib.md5(zpk_data).hexdigest(), 'md5 mismatch'
-    with zipfile.ZipFile(os.path.join(TMP, 'zpk_check.bin'), 'w', zipfile.ZIP_DEFLATED) as z:
-        z.writestr('zpk.bin', zpk_data)
-    with zipfile.ZipFile(os.path.join(TMP, 'zpk_check.bin')) as zpk:
-        for name in zpk.namelist():
-            if name.endswith('.zip'):
-                entries = read_zip_bytes(zpk.read(name))
-                mode = json.loads(entries['app.json'])['packageInfo']['mode']
-                assert mode == 'preview', f'{name}: mode={mode}'
+    bundles = read_zip_bytes(zpk_data)
+    assert 'app-side.zip' in bundles and 'device.zip' in bundles, sorted(bundles)
+    for name in ('app-side.zip', 'device.zip'):
+        entries = read_zip_bytes(bundles[name])
+        mode = json.loads(entries['app.json'])['packageInfo']['mode']
+        assert mode == 'preview', f'{name}: mode={mode}'
     return version_name(manifest)
 
 
@@ -78,10 +75,7 @@ def repack(src_path):
         zpk_name = manifest['zpks'][0]['name']
         zpk_bytes = zab.read(zpk_name)
 
-    with zipfile.ZipFile(os.path.join(TMP, 'zpk.bin'), 'w', zipfile.ZIP_DEFLATED) as z:
-        z.writestr('zpk.bin', zpk_bytes)
-    with zipfile.ZipFile(os.path.join(TMP, 'zpk.bin')) as zpk:
-        bundles = {i.filename: zpk.read(i.filename) for i in zpk.infolist()}
+    bundles = read_zip_bytes(zpk_bytes)
 
     for name in list(bundles):
         if name.endswith('.zip'):
@@ -105,9 +99,11 @@ def repack(src_path):
     out = os.path.join(RELEASE, f'ridersapp-{version_name(manifest)}.zab')
     if os.path.exists(out):
         os.remove(out)
-    with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:
-        z.write(mf, 'manifest.json')
+    # .zab собирается как в оригинальном zpm: записи STORED (без сжатия),
+    # zpk первым, manifest.json вторым
+    with zipfile.ZipFile(out, 'w', zipfile.ZIP_STORED) as z:
         z.write(final_zpk, new_zpk_name)
+        z.write(mf, 'manifest.json')
 
     verify(out)
     print('готово:', out, os.path.getsize(out), 'bytes, md5:', md5)
