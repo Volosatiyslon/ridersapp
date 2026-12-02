@@ -1,11 +1,11 @@
 import { createWidget, widget, align, text_style } from '@zos/ui';
 import { px } from '@zos/utils';
+import * as fs from '@zos/fs';
 import {
   TRAFFIC_COLORS,
   COLOR_BG,
   COLOR_WHITE,
   COLOR_GRAY,
-  METHOD_GET_DATA,
 } from './constants';
 
 // Общая отрисовка карточки/виджета RidersApp.
@@ -80,28 +80,26 @@ export function renderFallback(w, h, oy, reason) {
   if (reason) centerText(String(reason).slice(0, 24), oy + px(4), px(16), px(11), 0x484a50, w);
 }
 
-// Полный цикл: базовый фон + запрос данных + отрисовка
-export function bootCard(builderProvider, w, h, oy) {
+// Карточка рисует данные из кеша часов (riders_last.json) — без запросов по BLE,
+// которые в контексте карточки могут не возвращаться.
+export function bootCard(w, h, oy) {
   console.log('[riders] card: boot ' + w + 'x' + h + ' oy=' + oy);
   drawBase(w, h, oy);
+
+  let data = null;
   try {
-    const builder = builderProvider();
-    console.log('[riders] card: builder ok, sending request');
-    builder
-      .request({ method: METHOD_GET_DATA }, { timeout: 6000 })
-      .then((resp) => {
-        const data = resp && (resp.result || (resp.data && resp.data.result));
-        console.log('[riders] card: response ' + (data && data.ok ? 'ok state=' + data.state : 'bad'));
-        if (!data || !data.ok) return renderFallback(w, h, oy, (data && data.error) || 'NO_DATA');
-        if (data.state === 'on') renderForecast(data, w, h, oy);
-        else renderCountdown(data, w, h, oy);
-      })
-      .catch((e) => {
-        console.log('[riders] card: request fail ' + String(e).slice(0, 60));
-        renderFallback(w, h, oy, 'TIMEOUT');
-      });
+    const raw = fs.readFileSync({ path: 'riders_last.json', options: { encoding: 'utf8' } });
+    data = JSON.parse(typeof raw === 'string' ? raw : String(raw));
   } catch (e) {
-    console.log('[riders] card: boot fail ' + String(e).slice(0, 60));
-    renderFallback(w, h, oy, 'ERR');
+    console.log('[riders] card: no cache');
+  }
+
+  if (data && data.ok) {
+    console.log('[riders] card: render from cache, state=' + data.state);
+    if (data.state === 'on') renderForecast(data, w, h, oy);
+    else renderCountdown(data, w, h, oy);
+  } else {
+    console.log('[riders] card: render fallback');
+    renderFallback(w, h, oy, '');
   }
 }

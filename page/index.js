@@ -1,6 +1,7 @@
 import { createWidget, widget, align, text_style, prop } from '@zos/ui';
 import { px } from '@zos/utils';
 import { push, replace } from '@zos/router';
+import * as fs from '@zos/fs';
 import {
   TRAFFIC_COLORS,
   COLOR_BG,
@@ -132,6 +133,12 @@ Page({
 
   renderData(data) {
     this.hideLoading();
+    // сохраняем последний ответ для карточки (она рисует из кеша часов)
+    try {
+      fs.writeFileSync({ path: 'riders_last.json', data: JSON.stringify(data) });
+    } catch (e) {
+      // хранилище недоступно — карточка покажет НЕТ ДАННЫХ
+    }
     // показывать погоду вне сезона (переключатель в настройках, по умолчанию вкл)
     const preview = data.showWeatherOffseason !== false;
     if (data.state === 'on') this.renderSeason(data, false);
