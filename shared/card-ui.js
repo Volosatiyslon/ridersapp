@@ -82,19 +82,26 @@ export function renderFallback(w, h, oy, reason) {
 
 // Полный цикл: базовый фон + запрос данных + отрисовка
 export function bootCard(builderProvider, w, h, oy) {
+  console.log('[riders] card: boot ' + w + 'x' + h + ' oy=' + oy);
   drawBase(w, h, oy);
   try {
     const builder = builderProvider();
+    console.log('[riders] card: builder ok, sending request');
     builder
       .request({ method: METHOD_GET_DATA }, { timeout: 6000 })
       .then((resp) => {
         const data = resp && (resp.result || (resp.data && resp.data.result));
+        console.log('[riders] card: response ' + (data && data.ok ? 'ok state=' + data.state : 'bad'));
         if (!data || !data.ok) return renderFallback(w, h, oy, (data && data.error) || 'NO_DATA');
         if (data.state === 'on') renderForecast(data, w, h, oy);
         else renderCountdown(data, w, h, oy);
       })
-      .catch(() => renderFallback(w, h, oy, 'TIMEOUT'));
+      .catch((e) => {
+        console.log('[riders] card: request fail ' + String(e).slice(0, 60));
+        renderFallback(w, h, oy, 'TIMEOUT');
+      });
   } catch (e) {
+    console.log('[riders] card: boot fail ' + String(e).slice(0, 60));
     renderFallback(w, h, oy, 'ERR');
   }
 }

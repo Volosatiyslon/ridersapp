@@ -208,7 +208,13 @@ async function fetchOpenMeteo(loc) {
     code: j.hourly.weather_code[idx],
   });
 
-  const three = pointAt(Math.min(curIdx + 3, times.length - 1));
+  // прогноз «3 часа» сразу считаем через матрицу светофора
+  const idx3 = Math.min(curIdx + 3, times.length - 1);
+  const three = forecastOf(
+    j.hourly.temperature_2m[idx3],
+    j.hourly.precipitation_probability[idx3],
+    j.hourly.weather_code[idx3]
+  );
 
   // «сегодня» — худшие условия до конца суток
   const todayDate = times.length ? String(times[curIdx]).slice(0, 10) : '';

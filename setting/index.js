@@ -1,3 +1,4 @@
+import { gettext } from 'i18n';
 import { CFG_KEY, DEFAULT_CFG } from '../shared/constants';
 import { QUICK_CITIES } from './cities';
 
@@ -5,6 +6,21 @@ import { QUICK_CITIES } from './cities';
 // Компоненты View/Text/TextInput/Toggle/Button — глобальные для settings-страницы.
 AppSettingsPage({
   build(props) {
+    try {
+      console.log('[riders] settings: build start, gettext=' + (typeof gettext));
+    } catch (e) {}
+    try {
+      return this.buildInner(props);
+    } catch (e) {
+      console.log('[riders] settings: CRASH ' + (e && e.message ? e.message : String(e)));
+      return View({ style: { padding: '10px' } }, [
+        Text({ style: { fontSize: '14px', color: '#b3261e' } }, ['Ошибка: ' + String(e)]),
+        Text({ style: { fontSize: '12px', color: '#333' } }, ['riders 1.0.5']),
+      ]);
+    }
+  },
+
+  buildInner(props) {
     const storage = props.settingsStorage;
 
     let cfg = Object.assign({}, DEFAULT_CFG);
@@ -71,9 +87,12 @@ AppSettingsPage({
       )
     );
 
+    console.log('[riders] settings: build ok, city=' + cfg.city);
+
     return View(
       { style: { padding: '10px' } },
       [
+        Text({ style: { fontSize: '10px', color: '#0a84ff', margin: '0 0 4px 4px' } }, ['riders 1.0.5']),
         sectionTitle('ЛОКАЦИЯ'),
         Toggle({
           label: 'Определять по телефону (IP)',

@@ -14,10 +14,10 @@
 Ссылка внутри QR:
 
 ```
-zpkd1://raw.githubusercontent.com/Volosatiyslon/ridersapp/main/release/ridersapp-1.0.4.zab
+zpkd1://raw.githubusercontent.com/Volosatiyslon/ridersapp/main/release/ridersapp-1.0.5.zab
 ```
 
-(готовый пакет лежит в `release/ridersapp-1.0.4.zab`; новый QR после пересборки:
+(готовый пакет лежит в `release/ridersapp-1.0.5.zab`; новый QR после пересборки:
 `npx qrcode -o qr-install.png -w 512 -m 2 "zpkd1://raw.githubusercontent.com/Volosatiyslon/ridersapp/main/release/ridersapp-<версия>.zab"`)
 
 ## Логика
