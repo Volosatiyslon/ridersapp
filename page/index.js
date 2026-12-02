@@ -52,7 +52,8 @@ Page({
     builder
       .request({ method: METHOD_GET_DATA }, { timeout: 8000 })
       .then((resp) => {
-        const data = resp && resp.data && resp.data.result;
+        // MessageBuilder отдаёт тело ответа как {result: ...}
+        const data = resp && (resp.result || (resp.data && resp.data.result));
         if (!data || !data.ok) {
           const err = (data && data.error) || 'NO_DATA';
           return this.renderError(err);
