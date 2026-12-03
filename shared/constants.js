@@ -23,8 +23,6 @@ export const DEFAULT_CFG = {
   cardMode: "auto", // 'auto' | 'forecast' | 'countdown'
   yandexKey: "",
   gismeteoKey: "",
-  weatherapiKey: "",
-  openweatherKey: "",
 };
 
 export const CFG_KEY = "riders_cfg";

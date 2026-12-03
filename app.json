@@ -5,8 +5,8 @@
     "appName": "RidersApp",
     "appType": "app",
     "version": {
-      "code": 14,
-      "name": "1.2.0"
+      "code": 16,
+      "name": "1.2.1"
     },
     "icon": "icon.png",
     "vender": "ridersapp",
