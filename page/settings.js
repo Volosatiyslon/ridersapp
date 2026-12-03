@@ -1,30 +1,19 @@
 import { createWidget, widget, align, text_style, prop } from '@zos/ui';
 import { px } from '@zos/utils';
-import { push, replace } from '@zos/router';
+import { replace } from '@zos/router';
 import {
   COLOR_BG,
   COLOR_WHITE,
   COLOR_GRAY,
   METHOD_GET_CFG,
   METHOD_SET_CFG,
+  START_PRESETS,
+  END_PRESETS,
+  CARD_MODES,
+  CARD_LABELS,
 } from '../shared/constants';
 
 const W = px(480);
-
-const CITIES = [
-  'Москва',
-  'Санкт-Петербург',
-  'Казань',
-  'Екатеринбург',
-  'Новосибирск',
-  'Краснодар',
-  'Сочи',
-  'Владивосток',
-];
-const START_PRESETS = ['01.03', '15.03', '01.04', '15.04', '01.05'];
-const END_PRESETS = ['15.09', '01.10', '15.10', '31.10'];
-const CARD_MODES = ['auto', 'forecast', 'countdown'];
-const CARD_LABELS = { auto: 'авто', forecast: 'прогноз', countdown: 'отсчёт' };
 
 function nextIn(list, current) {
   const i = list.indexOf(current);
@@ -33,16 +22,8 @@ function nextIn(list, current) {
 
 Page({
   build() {
-    try {
-      this.buildInner();
-    } catch (e) {
-      this.renderError('CRASH: ' + String(e).slice(0, 40));
-    }
-  },
-
-  buildInner() {
     createWidget(widget.FILL_RECT, { x: 0, y: 0, w: W, h: W, color: COLOR_BG });
-    this.loadingW = centerText('Загрузка…', 220, 40, 24, COLOR_GRAY);
+    this.loadingW = this.ctext('Загрузка…', 220, 40, 24, COLOR_GRAY);
 
     const builder = getApp()._options.globalData.messageBuilder;
     builder
@@ -54,6 +35,21 @@ Page({
         this.renderForm(cfg);
       })
       .catch(() => this.renderError('TIMEOUT'));
+  },
+
+  ctext(text, y, h, size, color) {
+    return createWidget(widget.TEXT, {
+      x: 0,
+      y: px(y),
+      w: W,
+      h: px(h),
+      color,
+      text_size: px(size),
+      align_h: align.CENTER_H,
+      align_v: align.CENTER_V,
+      text_style: text_style.NONE,
+      text,
+    });
   },
 
   hideLoading() {
@@ -68,8 +64,8 @@ Page({
 
   renderError(reason) {
     this.hideLoading();
-    centerText('Ошибка настроек', 190, 36, 26, COLOR_WHITE);
-    centerText(String(reason || ''), 232, 24, 15, 0xff9f0a);
+    this.ctext('Ошибка настроек', 190, 36, 26, COLOR_WHITE);
+    this.ctext(String(reason || ''), 232, 24, 15, 0xff9f0a);
     createWidget(widget.BUTTON, {
       x: (W - px(200)) / 2,
       y: px(280),
@@ -87,60 +83,38 @@ Page({
   renderForm(cfg) {
     this.hideLoading();
     this.cfg = cfg;
-    centerText('НАСТРОЙКИ', 14, 28, 20, COLOR_WHITE);
+    this.ctext('НАСТРОЙКИ', 26, 32, 20, COLOR_WHITE);
 
-    const pill = (text, y, onClick, reload) => {
+    const pill = (text, y, onClick) => {
       createWidget(widget.BUTTON, {
-        x: px(64),
+        x: px(40),
         y: px(y),
-        w: px(352),
-        h: px(48),
-        text_size: px(16),
-        radius: px(24),
+        w: px(400),
+        h: px(72),
+        text_size: px(20),
+        radius: px(30),
         normal_color: 0x1c1d21,
         press_color: 0x2a2b30,
         text,
         click_func: () => {
           onClick();
-          if (reload !== false) replace({ url: 'page/settings' }); // мгновенная перерисовка с новым значением
+          replace({ url: 'page/settings' }); // перерисовка с новым значением
         },
       });
     };
 
-    const on = cfg.showWeatherOffseason !== false;
-    const gps = cfg.geoMode === 'gps';
-    const cardMode = CARD_MODES.indexOf(cfg.cardMode || 'auto') >= 0 ? cfg.cardMode || 'auto' : 'auto';
-
-    pill('Погода вне сезона: ' + (on ? 'ВКЛ' : 'ВЫКЛ'), 52, () =>
-      this.save({ showWeatherOffseason: !on })
-    );
-    pill('Локация: ' + (gps ? 'GPS часов' : 'Город (' + (cfg.city || 'Москва') + ')'), 112, () => {
-      if (gps) {
-        this.save({ geoMode: 'city' });
-      } else {
-        push({ url: 'page/gps' });
-      }
-    }, false);
-    pill('Старт сезона: ' + (cfg.seasonStart || '15.04'), 172, () =>
+    pill('Сезон: с ' + (cfg.seasonStart || '15.04'), 130, () =>
       this.save({ seasonStart: nextIn(START_PRESETS, cfg.seasonStart || '15.04') })
     );
-    pill('Конец сезона: ' + (cfg.seasonEnd || '15.10'), 232, () =>
+    pill('Сезон: по ' + (cfg.seasonEnd || '15.10'), 230, () =>
       this.save({ seasonEnd: nextIn(END_PRESETS, cfg.seasonEnd || '15.10') })
     );
-    pill('Карточка: ' + CARD_LABELS[cardMode], 292, () =>
-      this.save({ cardMode: nextIn(CARD_MODES, cardMode) })
+    const mode = CARD_MODES.indexOf(cfg.cardMode || 'auto') >= 0 ? cfg.cardMode || 'auto' : 'auto';
+    pill('Карточка: ' + CARD_LABELS[mode], 330, () =>
+      this.save({ cardMode: nextIn(CARD_MODES, mode) })
     );
-    pill('Легенда светофора', 352, () => {
-      push({ url: 'page/legend' });
-    }, false);
 
-    this.hintW = centerText('', 408, 22, 13, 0xff9f0a);
-  },
-
-  showHint(text) {
-    try {
-      this.hintW.setProperty(prop.TEXT, text || '');
-    } catch (e) {}
+    this.ctext('нажмите, чтобы переключить значение', 430, 24, 14, COLOR_GRAY);
   },
 
   save(patch) {

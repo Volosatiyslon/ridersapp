@@ -114,9 +114,9 @@ async function geocodeCity(name) {
   return { lat: hit.latitude, lon: hit.longitude, city: hit.name };
 }
 
-async function resolveLocation(cfg, cache) {
-  if (cfg.geoMode === 'gps' && cfg.lat != null && cfg.lon != null) {
-    return { lat: cfg.lat, lon: cfg.lon, city: 'GPS' };
+async function resolveLocation(cfg, cache, coords) {
+  if (coords && coords.lat != null) {
+    return { lat: coords.lat, lon: coords.lon, city: 'GPS' };
   }
   const name = cfg.city || DEFAULT_CFG.city;
   // координаты, сохранённые ранее для этого города
@@ -136,40 +136,41 @@ async function resolveLocation(cfg, cache) {
 // 0: ≥ +10°, 1: +5…+10°, 2: 0…+5°, 3: < 0°
 // Столбцы — полосы осадков:
 // 0: сухо (<20%), 1: морось (20–50%), 2: дождь (50–70%), 3: ливень/снег (≥70%)
+// строки — температурные полосы: 0: >= +15°, 1: +5..+15°, 2: < +5°
+// столбцы — вероятность осадков: 0: <20%, 1: 20-50%, 2: 50-70%, 3: >=70%
+// < +5° — всегда красный; >= +15° ливень — оранжевый
 const MATRIX = [
-  [0, 1, 2, 2],
-  [2, 3, 3, 3],
-  [2, 3, 3, 3],
+  [0, 1, 1, 2],
+  [1, 2, 2, 3],
   [3, 3, 3, 3],
 ];
 
 function tempBand(t) {
   if (t == null || isNaN(t)) return 1;
-  if (t < 0) return 3;
   if (t < 5) return 2;
-  if (t < 10) return 1;
+  if (t < 15) return 1;
   return 0;
 }
 
-function precipBand(prob, code) {
-  let band = 0;
-  if (prob != null && !isNaN(prob)) {
-    if (prob >= 70) band = 3;
-    else if (prob >= 50) band = 2;
-    else if (prob >= 20) band = 1;
-  }
-  const c = code | 0;
-  // гроза — максимум; ливень/сильный снег поднимают уровень даже при умеренной вероятности
-  if (c >= 95) band = Math.max(band, 3);
-  else if ([65, 67, 75, 82, 86].indexOf(c) >= 0) band = Math.max(band, 2);
-  return band;
+function precipBand(prob) {
+  if (prob == null || isNaN(prob)) return 1;
+  if (prob >= 70) return 3;
+  if (prob >= 50) return 2;
+  if (prob >= 20) return 1;
+  return 0;
 }
 
 function forecastOf(temp, prob, code) {
   const tb = tempBand(temp);
-  const pb = precipBand(prob, code);
+  const pb = precipBand(prob);
+  let color = MATRIX[tb][pb];
+  const c = code | 0;
+  // тип осадков: гроза или ливень/сильный снег — хуже базовой оценки
+  if (c >= 95 || [65, 67, 75, 82, 86].indexOf(c) >= 0) {
+    color = Math.max(color, tb === 0 ? 2 : 3);
+  }
   return {
-    color: MATRIX[tb][pb],
+    color,
     temp: temp == null ? null : Math.round(temp),
     prob: prob == null ? null : Math.round(prob),
   };
@@ -201,6 +202,7 @@ async function fetchOpenMeteo(loc) {
     '&current=temperature_2m,weather_code' +
     '&hourly=temperature_2m,precipitation_probability,weather_code' +
     '&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code';
+  console.log('[riders] side: open-meteo url ' + url);
   const res = await fetch({ url, method: 'GET' });
   const j = jsonOf(res);
 
@@ -372,7 +374,7 @@ function mergeSources(sources) {
   return out;
 }
 
-async function buildData() {
+async function buildData(coords) {
   const cfg = readCfg();
   const info = seasonInfo(cfg, new Date());
 
@@ -380,8 +382,9 @@ async function buildData() {
   const cacheFresh = cache.wx && cache.ts && Date.now() - cache.ts < CACHE_TTL_MS;
   const cityChanged = cfg.city && cache.geoCity && cache.geoCity !== cfg.city;
 
-  if (!cacheFresh || cityChanged) {
-    const loc = await resolveLocation(cfg, cache);
+  const coordsChanged = coords && cache.geoLat != null && (cache.geoLat !== coords.lat || cache.geoLon !== coords.lon);
+  if (!cacheFresh || cityChanged || coordsChanged) {
+    const loc = await resolveLocation(cfg, cache, coords);
     console.log('riders side: loc ' + JSON.stringify(loc));
     const sources = [];
 

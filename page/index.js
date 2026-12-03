@@ -1,6 +1,8 @@
 import { createWidget, widget, align, text_style, prop } from '@zos/ui';
 import { px } from '@zos/utils';
 import { push, replace } from '@zos/router';
+import { Geolocation } from '@zos/sensor';
+import { setTimeout, clearTimeout } from '@zos/timer';
 import * as fs from '@zos/fs';
 import {
   TRAFFIC_COLORS,
@@ -8,7 +10,13 @@ import {
   COLOR_WHITE,
   COLOR_GRAY,
   METHOD_GET_DATA,
+  METHOD_GET_CFG,
+  METHOD_SET_CFG,
   STALE_MS,
+  START_PRESETS,
+  END_PRESETS,
+  CARD_MODES,
+  CARD_LABELS,
 } from '../shared/constants';
 
 const W = px(480);
@@ -24,30 +32,36 @@ function daysWord(n) {
   return 'ДНЕЙ';
 }
 
-function centerText(text, y, h, size, color) {
-  return createWidget(widget.TEXT, {
-    x: 0,
-    y: px(y),
-    w: W,
-    h: px(h),
-    color,
-    text_size: px(size),
-    align_h: align.CENTER_H,
-    align_v: align.CENTER_V,
-    text_style: text_style.NONE,
-    text,
-  });
-}
-
 Page({
   build() {
     this.refreshing = false;
     this.gotData = false;
 
     createWidget(widget.FILL_RECT, { x: 0, y: 0, w: W, h: W, color: COLOR_BG });
-    this.createScreen();
 
-    // при старте — сразу последний известный прогноз из кеша часов
+    // VIEW_CONTAINER доступен с API 3.0 — под api 2.0 падаем на статичный макет
+    let scroll = null;
+    try {
+      scroll = createWidget(widget.VIEW_CONTAINER, {
+        x: 0,
+        y: 0,
+        w: W,
+        h: W,
+        x_scrollable: false,
+        y_scrollable: true,
+      });
+    } catch (e) {
+      scroll = null;
+    }
+    this.scrollMode = !!scroll;
+
+    if (scroll) {
+      this.createScrollScreen(scroll);
+    } else {
+      this.createStaticScreen();
+    }
+
+    // ---------- данные: кеш мгновенно, обновление фоном/по кнопке ----------
     const cached = this.readCache();
     if (cached && cached.data && cached.data.ok) {
       this.gotData = true;
@@ -57,11 +71,227 @@ Page({
       this.showHint('нет данных — обновляю…');
       this.backgroundRefresh(false);
     }
+
+    // конфиг (для подписей селекторов в скролл-режиме)
+    if (this.scrollMode) {
+      const builder = getApp()._options.globalData.messageBuilder;
+      builder
+        .request({ method: METHOD_GET_CFG }, { timeout: 5000 })
+        .then((resp) => {
+          const data = resp && (resp.result || (resp.data && resp.data.result));
+          if (data && data.ok && data.cfg) {
+            this.cfg = data.cfg;
+            this.refreshPillLabels();
+          }
+        })
+        .catch(() => {});
+    }
   },
 
-  // ---------- экран: создается один раз, далее обновляется через setProperty ----------
+  save(patch, label, pillHandle) {
+    const builder = getApp()._options.globalData.messageBuilder;
+    builder
+      .request({ method: METHOD_SET_CFG, params: patch }, { timeout: 5000 })
+      .then((resp) => {
+        const data = resp && (resp.result || (resp.data && resp.data.result));
+        if (data && data.ok && data.cfg) this.cfg = data.cfg;
+        try {
+          if (pillHandle && label) pillHandle.setProperty(prop.TEXT, label);
+        } catch (e) {
+          // подпись не обновилась — не критично
+        }
+      })
+      .catch(() => {
+        this.showHint('сохранить не удалось');
+      });
+  },
 
-  createScreen() {
+  ctext(parent, text, y, h, size, color) {
+    const create = this.scrollMode ? parent.createWidget.bind(parent) : createWidget;
+    return create(widget.TEXT, {
+      x: 0,
+      y: px(y),
+      w: W,
+      h: px(h),
+      color,
+      text_size: px(size),
+      align_h: align.CENTER_H,
+      align_v: align.CENTER_V,
+      text_style: text_style.NONE,
+      text,
+    });
+  },
+
+  // ---------- скролл-макет: светофор → управление → настройки → легенда ----------
+
+  createScrollScreen(scroll) {
+    scroll.createWidget(widget.FILL_RECT, { x: 0, y: 0, w: W, h: px(1200), color: COLOR_BG });
+
+    this.capW = this.ctext(scroll, '—', 12, 18, 12, COLOR_GRAY);
+    this.daysW = this.ctext(scroll, '— —', 30, 44, 34, COLOR_WHITE);
+
+    this.tileRects = [];
+    const sqX = (W - px(252)) / 2;
+    for (let i = 0; i < 3; i++) {
+      const y = px(80) + i * (px(80) + px(6));
+      this.tileRects.push(
+        scroll.createWidget(widget.FILL_RECT, {
+          x: sqX,
+          y: y,
+          w: px(252),
+          h: px(80),
+          radius: px(14),
+          color: GREY_TILE,
+        })
+      );
+      scroll.createWidget(widget.TEXT, {
+        x: sqX,
+        y: y,
+        w: px(252),
+        h: px(80),
+        color: COLOR_WHITE,
+        text_size: px(20),
+        align_h: align.CENTER_H,
+        align_v: align.CENTER_V,
+        text_style: text_style.NONE,
+        text: TILE_LABELS[i],
+      });
+    }
+    this.hintW = this.ctext(scroll, '', 336, 20, 12, COLOR_GRAY);
+
+    // управление: обновить
+    this.ctext(scroll, 'УПРАВЛЕНИЕ', 378, 20, 13, COLOR_GRAY);
+    this.roundButton(scroll, px(240), px(440), 'refresh', () => this.backgroundRefresh(true));
+
+    // настройки: 3 больших селектора прямо на странице
+    this.ctext(scroll, 'НАСТРОЙКИ', 524, 24, 15, COLOR_GRAY);
+    this.pillStart = null;
+    this.pillEnd = null;
+    this.pillCard = null;
+
+    this.cfg = null;
+    this.renderPills(scroll);
+  },
+
+  renderPills(scroll) {
+    const cfg = this.cfg || {};
+    const mk = this.scrollMode ? scroll.createWidget.bind(scroll) : createWidget;
+    const startVal = cfg.seasonStart || '15.04';
+    const endVal = cfg.seasonEnd || '15.10';
+    const mode = CARD_MODES.indexOf(cfg.cardMode || 'auto') >= 0 ? cfg.cardMode || 'auto' : 'auto';
+
+    this.pillStart = mk(widget.BUTTON, {
+      x: px(64),
+      y: px(560),
+      w: px(352),
+      h: px(52),
+      text_size: px(17),
+      radius: px(26),
+      normal_color: 0x1c1d21,
+      press_color: 0x2a2b30,
+      text: 'Сезон: с ' + startVal,
+      click_func: () => {
+        const next = this.cycle(START_PRESETS, this.cfg && this.cfg.seasonStart ? this.cfg.seasonStart : startVal);
+        this.save({ seasonStart: next }, 'Сезон: с ' + next, this.pillStart);
+      },
+    });
+    this.pillEnd = mk(widget.BUTTON, {
+      x: px(64),
+      y: px(630),
+      w: px(352),
+      h: px(52),
+      text_size: px(17),
+      radius: px(26),
+      normal_color: 0x1c1d21,
+      press_color: 0x2a2b30,
+      text: 'Сезон: по ' + endVal,
+      click_func: () => {
+        const next = this.cycle(END_PRESETS, this.cfg && this.cfg.seasonEnd ? this.cfg.seasonEnd : endVal);
+        this.save({ seasonEnd: next }, 'Сезон: по ' + next, this.pillEnd);
+      },
+    });
+    this.pillCard = mk(widget.BUTTON, {
+      x: px(64),
+      y: px(700),
+      w: px(352),
+      h: px(52),
+      text_size: px(17),
+      radius: px(26),
+      normal_color: 0x1c1d21,
+      press_color: 0x2a2b30,
+      text: 'Карточка: ' + CARD_LABELS[mode],
+      click_func: () => {
+        const next = this.cycle(CARD_MODES, mode);
+        this.save({ cardMode: next }, 'Карточка: ' + CARD_LABELS[next], this.pillCard);
+      },
+    });
+
+    // легенда
+    this.ctext(scroll, 'ЛЕГЕНДА', 800, 24, 15, COLOR_GRAY);
+    const rows = [
+      { color: 0x2fbf44, name: 'ЗЕЛЁНЫЙ', desc: '≥ +15° и сухо' },
+      { color: 0xe6c21a, name: 'ЖЁЛТЫЙ', desc: '+5…+15° сухо; ≥ +15° небольшой дождь' },
+      { color: 0xe8850c, name: 'ОРАНЖЕВЫЙ', desc: '+5…+15° небольшой дождь; ≥ +15° ливень' },
+      { color: 0xe0342b, name: 'КРАСНЫЙ', desc: 'ниже +5° — всегда' },
+    ];
+    for (let i = 0; i < rows.length; i++) {
+      const ry = 850 + i * px(76);
+      scroll.createWidget(widget.FILL_RECT, {
+        x: px(64),
+        y: px(ry),
+        w: px(26),
+        h: px(26),
+        radius: px(13),
+        color: rows[i].color,
+      });
+      scroll.createWidget(widget.TEXT, {
+        x: px(110),
+        y: px(ry - 2),
+        w: W - px(130),
+        h: px(26),
+        color: COLOR_WHITE,
+        text_size: px(20),
+        align_h: align.LEFT,
+        align_v: align.CENTER_V,
+        text_style: text_style.NONE,
+        text: rows[i].name,
+      });
+      scroll.createWidget(widget.TEXT, {
+        x: px(110),
+        y: px(ry + 26),
+        w: W - px(130),
+        h: px(24),
+        color: COLOR_GRAY,
+        text_size: px(15),
+        align_h: align.LEFT,
+        align_v: align.CENTER_V,
+        text_style: text_style.NONE,
+        text: rows[i].desc,
+      });
+    }
+  },
+
+  // перерисовать значения пилюль без пересоздания страницы
+  refreshPillLabels() {
+    const cfg = this.cfg || {};
+    try {
+      if (this.pillStart) this.pillStart.setProperty(prop.TEXT, 'Сезон: с ' + (cfg.seasonStart || '15.04'));
+      if (this.pillEnd) this.pillEnd.setProperty(prop.TEXT, 'Сезон: по ' + (cfg.seasonEnd || '15.10'));
+      const mode = CARD_MODES.indexOf(cfg.cardMode || 'auto') >= 0 ? cfg.cardMode || 'auto' : 'auto';
+      if (this.pillCard) this.pillCard.setProperty(prop.TEXT, 'Карточка: ' + CARD_LABELS[mode]);
+    } catch (e) {
+      console.log('[riders] main: pill label fail');
+    }
+  },
+
+  cycle(list, current) {
+    const i = list.indexOf(current);
+    return list[(i + 1) % list.length];
+  },
+
+  // ---------- статичный макет (fallback, api 2.0) ----------
+
+  createStaticScreen() {
     this.capW = centerText('—', 12, 18, 12, COLOR_GRAY);
     this.daysW = centerText('— —', 30, 44, 34, COLOR_WHITE);
 
@@ -95,7 +325,6 @@ Page({
 
     this.hintW = centerText('', 330, 20, 12, COLOR_GRAY);
 
-    // кнопки: обновить / настройки / легенда
     const buttons = [
       { x: px(125), icon: 'refresh', onClick: () => this.backgroundRefresh(true) },
       { x: px(195), icon: 'gear', onClick: () => push({ url: 'page/settings' }) },
@@ -118,7 +347,6 @@ Page({
       });
 
       if (b.icon === 'refresh') {
-        // круговая стрелочка: дуга + точка на конце
         try {
           createWidget(widget.ARC, {
             x: cx - px(18),
@@ -132,14 +360,13 @@ Page({
             color: COLOR_WHITE,
           });
           createWidget(widget.CIRCLE, {
-            x: cx - px(19) - px(3),
-            y: cy - px(7) - px(3),
+            x: cx - px(22),
+            y: cy - px(10),
             radius: px(3),
             color: COLOR_WHITE,
           });
         } catch (e) {}
       } else if (b.icon === 'gear') {
-        // шестерёнка: кольцо + 8 зубьев
         try {
           createWidget(widget.ARC, {
             x: cx - px(14),
@@ -184,6 +411,8 @@ Page({
     }
   },
 
+  // ---------- общие утилиты ----------
+
   showHint(text) {
     try {
       this.hintW.setProperty(prop.TEXT, text || '');
@@ -214,8 +443,6 @@ Page({
     }
   },
 
-  // ---------- кеш на часах ----------
-
   readCache() {
     try {
       const raw = fs.readFileSync({
@@ -224,7 +451,7 @@ Page({
       });
       if (!raw) return null;
       const parsed = JSON.parse(raw);
-      if (parsed && parsed.data && parsed.fetchedAt) return parsed; // новый формат
+      if (parsed && parsed.data && parsed.fetchedAt) return parsed; // обёртка {fetchedAt, data}
       if (parsed && parsed.ok) return { fetchedAt: 0, data: parsed }; // старый формат
       return null;
     } catch (e) {
@@ -244,31 +471,68 @@ Page({
     }
   },
 
-  // ---------- обновление данных ----------
+  // GPS часов: координаты с точностью до сотых, до 10 секунд на фикс
+  getCoords(cb) {
+    let done = false;
+    let geo = null;
+    const finish = (lat, lon) => {
+      if (done) return;
+      done = true;
+      try {
+        clearTimeout(this.gpsTimer);
+        if (geo) {
+          geo.offChange(onFix);
+          geo.stop();
+        }
+      } catch (e) {}
+      if (lat == null) return cb(null);
+      cb({ lat: Math.round(lat * 100) / 100, lon: Math.round(lon * 100) / 100 });
+    };
+    const onFix = () => {
+      if (geo.getStatus() === 'A') {
+        finish(geo.getLatitude({ format: 'DD' }), geo.getLongitude({ format: 'DD' }));
+      }
+    };
+    try {
+      geo = new Geolocation();
+      geo.start();
+      geo.onChange(onFix);
+      onFix();
+    } catch (e) {
+      return finish(null);
+    }
+    this.gpsTimer = setTimeout(() => finish(null), 10000);
+  },
 
   backgroundRefresh(verbose) {
     if (this.refreshing) return;
     this.refreshing = true;
     this.showHint('обновление…');
 
-    const builder = getApp()._options.globalData.messageBuilder;
-    builder
-      .request({ method: METHOD_GET_DATA }, { timeout: 15000 })
-      .then((resp) => {
-        const data = resp && (resp.result || (resp.data && resp.data.result));
-        if (!data || !data.ok) {
-          throw new Error((data && data.error) || 'NO_DATA');
-        }
-        this.refreshing = false;
-        this.gotData = true;
-        this.writeCache(data);
-        this.updateWith(data);
-      })
-      .catch((e) => {
-        this.refreshing = false;
-        if (!this.gotData) this.showHint('нет связи с телефоном');
-        else this.showHint('обновить не удалось');
-        console.log('[riders] main: refresh fail ' + String(e).slice(0, 60));
-      });
+    this.getCoords((coords) => {
+      const builder = getApp()._options.globalData.messageBuilder;
+      builder
+        .request(
+          { method: METHOD_GET_DATA, params: coords ? { lat: coords.lat, lon: coords.lon } : {} },
+          { timeout: 15000 }
+        )
+        .then((resp) => {
+          this.refreshing = false;
+          const data = resp && (resp.result || (resp.data && resp.data.result));
+          if (!data || !data.ok) {
+            throw new Error((data && data.error) || 'NO_DATA');
+          }
+          this.gotData = true;
+          this.writeCache(data);
+          this.updateWith(data);
+          this.refreshPillLabels();
+        })
+        .catch((e) => {
+          this.refreshing = false;
+          if (!this.gotData) this.showHint('нет связи с телефоном');
+          else this.showHint('обновить не удалось');
+          console.log('[riders] main: refresh fail ' + String(e).slice(0, 60));
+        });
+    });
   },
 });

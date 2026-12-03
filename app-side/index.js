@@ -14,7 +14,7 @@ AppSideService({
       console.log('riders side: request ' + jsonRpc.method);
 
       if (jsonRpc.method === METHOD_GET_DATA) {
-        buildData()
+        buildData(jsonRpc.params && jsonRpc.params.lat != null ? { lat: jsonRpc.params.lat, lon: jsonRpc.params.lon } : null)
           .then((data) => {
             console.log('riders side: ok ' + JSON.stringify(data).slice(0, 200));
             ctx.response({ data: { result: data } });

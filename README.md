@@ -14,11 +14,31 @@
 Ссылка внутри QR:
 
 ```
-zpkd1://raw.githubusercontent.com/Volosatiyslon/ridersapp/main/release/ridersapp-1.2.2.zab
+zpkd1://raw.githubusercontent.com/Volosatiyslon/ridersapp/main/release/ridersapp-1.3.0.zab
 ```
 
-(готовый пакет лежит в `release/ridersapp-1.2.2.zab`; новый QR после пересборки:
+(готовый пакет лежит в `release/ridersapp-1.3.0.zab`; новый QR после пересборки:
 `npx qrcode -o qr-install.png -w 512 -m 2 "zpkd1://raw.githubusercontent.com/Volosatiyslon/ridersapp/main/release/ridersapp-<версия>.zab"`)
+
+## URL запроса прогноза (Open-Meteo)
+
+Один запрос покрывает все три горизонта (3 часа / сегодня / завтра):
+
+```
+https://api.open-meteo.com/v1/forecast?latitude=<lat>&longitude=<lon>&timezone=auto&forecast_days=2&current=temperature_2m,weather_code&hourly=temperature_2m,precipitation_probability,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code
+```
+
+Пример для Москвы:
+
+```
+https://api.open-meteo.com/v1/forecast?latitude=55.75&longitude=37.62&timezone=auto&forecast_days=2&current=temperature_2m,weather_code&hourly=temperature_2m,precipitation_probability,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code
+```
+
+Координаты часы берут со своего GPS (точность до сотых градуса) при каждом обновлении и передают их в side-сервис; полный URL также пишется в лог side-сервиса (`[riders] side: open-meteo url …`).
+
+## Настройки на часах
+
+Страница настроек открывается кнопкой ⚙ на главном экране (или прокруткой вниз в скролл-режиме) и содержит три больших селектора: «Сезон: с …», «Сезон: по …», «Карточка: …» — нажатие переключает значение. Даты сезона — пресеты: 01.03 / 15.03 / 01.04 / 15.04 / 01.05 (старт) и 15.09 / 01.10 / 15.10 / 31.10 (конец).
 
 ## Логика
 

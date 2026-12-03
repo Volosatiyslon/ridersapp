@@ -11,12 +11,17 @@ export const METHOD_GET_DATA = "GET_DATA";
 export const METHOD_GET_CFG = "GET_CFG";
 export const METHOD_SET_CFG = "SET_CFG";
 
+// пресеты селекторов настроек на часах
+export const START_PRESETS = ["01.03", "15.03", "01.04", "15.04", "01.05"];
+export const END_PRESETS = ["15.09", "01.10", "15.10", "31.10"];
+export const CARD_MODES = ["auto", "forecast", "countdown"];
+export const CARD_LABELS = { auto: "авто", forecast: "прогноз", countdown: "отсчёт" };
+
 // Дефолтная конфигурация, пока пользователь не открыл настройки
 export const DEFAULT_CFG = {
   city: "Москва",
   lat: 55.7522,
   lon: 37.6156,
-  geoMode: "city", // 'city' | 'gps' — координаты берутся с часов
   seasonStart: "15.04",
   seasonEnd: "15.10",
   showWeatherOffseason: true,
