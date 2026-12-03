@@ -1,4 +1,4 @@
-import { createCard } from '../shared/card-ui';
+import { createDaysCard } from '../shared/days-card';
 
 // SecondaryWidget: свайп влево от циферблата, полный экран 480x480.
 // Макет карточки центрируется по вертикали.
@@ -12,7 +12,7 @@ if (typeof SecondaryWidget !== 'undefined') {
     state: {},
     onInit() {},
     build() {
-      card = createCard(W, H, OY);
+      card = createDaysCard(W, H, OY);
     },
     onResume() {
       if (card) card.refresh();
@@ -22,12 +22,12 @@ if (typeof SecondaryWidget !== 'undefined') {
   AppWidget({
     state: {},
     build() {
-      card = createCard(W, H, OY);
+      card = createDaysCard(W, H, OY);
     },
     onResume() {
       if (card) card.refresh();
     },
   });
 } else {
-  card = createCard(W, H, OY);
+  card = createDaysCard(W, H, OY);
 }

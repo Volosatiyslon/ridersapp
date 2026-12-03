@@ -1,4 +1,4 @@
-import { createCard, getSize } from '../shared/card-ui';
+import { createDaysCard, getSize } from '../shared/days-card';
 
 // Shortcut card: свайп вправо от циферблата. Высота по умолчанию 50% экрана.
 const { w, h } = getSize(480, 240);
@@ -10,7 +10,7 @@ if (typeof AppWidget !== 'undefined') {
     state: {},
     onInit() {},
     build() {
-      card = createCard(w, h, OY);
+      card = createDaysCard(w, h, OY);
     },
     onResume() {
       if (card) card.refresh();
@@ -20,12 +20,12 @@ if (typeof AppWidget !== 'undefined') {
   SecondaryWidget({
     state: {},
     build() {
-      card = createCard(w, h, OY);
+      card = createDaysCard(w, h, OY);
     },
     onResume() {
       if (card) card.refresh();
     },
   });
 } else {
-  card = createCard(w, h, OY);
+  card = createDaysCard(w, h, OY);
 }
