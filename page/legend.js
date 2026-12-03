@@ -5,10 +5,10 @@ import { COLOR_BG, COLOR_WHITE, COLOR_GRAY } from '../shared/constants';
 const W = px(480);
 
 const ROWS = [
-  { color: 0x2fbf44, name: 'ЗЕЛЁНЫЙ', desc: '≥ +10° и сухо — катай' },
-  { color: 0xe6c21a, name: 'ЖЁЛТЫЙ', desc: '+5…+10° или морось' },
-  { color: 0xe8850c, name: 'ОРАНЖЕВЫЙ', desc: '0…+5° или сильный дождь' },
-  { color: 0xe0342b, name: 'КРАСНЫЙ', desc: 'ниже 0°, гололёд, ливень' },
+  { color: 0x2fbf44, name: 'ЗЕЛЁНЫЙ', desc: '≥ +10° и сухо' },
+  { color: 0xe6c21a, name: 'ЖЁЛТЫЙ', desc: '≥ +10°, морось или небольшой дождь' },
+  { color: 0xe8850c, name: 'ОРАНЖЕВЫЙ', desc: 'сухо при +0…+10°, ливень при тепле' },
+  { color: 0xe0342b, name: 'КРАСНЫЙ', desc: 'осадки при +0…+10°, ниже 0°' },
 ];
 
 Page({

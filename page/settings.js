@@ -1,8 +1,6 @@
 import { createWidget, widget, align, text_style, prop } from '@zos/ui';
 import { px } from '@zos/utils';
 import { push, replace } from '@zos/router';
-import { Geolocation } from '@zos/sensor';
-import { setTimeout } from '@zos/timer';
 import {
   COLOR_BG,
   COLOR_WHITE,
@@ -35,7 +33,14 @@ function nextIn(list, current) {
 
 Page({
   build() {
-    this.toolbarSafe = true;
+    try {
+      this.buildInner();
+    } catch (e) {
+      this.renderError('CRASH: ' + String(e).slice(0, 40));
+    }
+  },
+
+  buildInner() {
     createWidget(widget.FILL_RECT, { x: 0, y: 0, w: W, h: W, color: COLOR_BG });
     this.loadingW = centerText('Загрузка…', 220, 40, 24, COLOR_GRAY);
 
@@ -113,7 +118,7 @@ Page({
       if (gps) {
         this.save({ geoMode: 'city' });
       } else {
-        this.acquireGps();
+        push({ url: 'page/gps' });
       }
     }, false);
     pill('Старт сезона: ' + (cfg.seasonStart || '15.04'), 172, () =>
@@ -130,33 +135,6 @@ Page({
     }, false);
 
     this.hintW = centerText('', 408, 22, 13, 0xff9f0a);
-  },
-
-  // GPS часов: ждём фикс (до 15 с), координаты округляем до ~10 км (точность «город»)
-  acquireGps() {
-    this.showHint('GPS: поиск спутников…');
-    const geo = new Geolocation();
-    const finish = (lat, lon) => {
-      try {
-        geo.offChange(onFix);
-        geo.stop();
-      } catch (e) {}
-      clearTimeout(timer);
-      if (lat == null) {
-        this.showHint('GPS: нет сигнала, откройте небо');
-        return;
-      }
-      this.save({ geoMode: 'gps', lat: Math.round(lat * 10) / 10, lon: Math.round(lon * 10) / 10, city: 'GPS' });
-    };
-    const onFix = () => {
-      if (geo.getStatus() === 'A') {
-        finish(geo.getLatitude({ format: 'DD' }), geo.getLongitude({ format: 'DD' }));
-      }
-    };
-    const timer = setTimeout(() => finish(null, null), 15000);
-    geo.start();
-    geo.onChange(onFix);
-    onFix();
   },
 
   showHint(text) {
