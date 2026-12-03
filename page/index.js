@@ -1,151 +1,93 @@
-import { createWidget, widget, align, text_style, prop } from '@zos/ui';
+import { createWidget, widget, align, text_style, prop, event } from '@zos/ui';
 import { px } from '@zos/utils';
-import { Geolocation } from '@zos/sensor';
 import * as fs from '@zos/fs';
-import { COLOR_BG, COLOR_WHITE, COLOR_GRAY } from '../shared/constants';
+import {
+  COLOR_BG,
+  COLOR_WHITE,
+  COLOR_GRAY,
+  METHOD_GET_COORDS,
+} from '../shared/constants';
 
 const W = px(480);
-const DATE_PRESETS = ['01.04', '15.04', '01.05'];
 const CFG_FILE = 'riders_cfg.json';
 
-function nextIn(list, current) {
-  const i = list.indexOf(current);
-  return list[(i + 1) % list.length];
+function pad(n) {
+  return ('0' + n).slice(-2);
 }
 
 Page({
   build() {
-    const scroll = createWidget(widget.VIEW_CONTAINER, {
-      x: 0,
-      y: 0,
-      w: W,
-      h: W,
-      x_scrollable: false,
-      y_scrollable: true,
-    });
-    scroll.createWidget(widget.FILL_RECT, { x: 0, y: 0, w: W, h: px(700), color: COLOR_BG });
+    createWidget(widget.FILL_RECT, { x: 0, y: 0, w: W, h: W, color: COLOR_BG });
 
-    // ---------- GPS часов ----------
-    scroll.createWidget(widget.TEXT, {
-      x: 0,
-      y: px(20),
-      w: W,
-      h: px(28),
-      color: COLOR_GRAY,
-      text_size: px(18),
-      align_h: align.CENTER_H,
-      align_v: align.CENTER_V,
-      text_style: text_style.NONE,
-      text: 'GPS ЧАСОВ',
-    });
-    this.statusW = scroll.createWidget(widget.TEXT, {
-      x: 0,
-      y: px(56),
-      w: W,
-      h: px(28),
-      color: COLOR_GRAY,
-      text_size: px(17),
-      align_h: align.CENTER_H,
-      align_v: align.CENTER_V,
-      text_style: text_style.NONE,
-      text: 'ищу спутники…',
-    });
-    this.latW = scroll.createWidget(widget.TEXT, {
-      x: 0,
-      y: px(96),
-      w: W,
-      h: px(36),
-      color: COLOR_WHITE,
-      text_size: px(26),
-      align_h: align.CENTER_H,
-      align_v: align.CENTER_V,
-      text_style: text_style.NONE,
-      text: 'lat: —',
-    });
-    this.lonW = scroll.createWidget(widget.TEXT, {
-      x: 0,
-      y: px(140),
-      w: W,
-      h: px(36),
-      color: COLOR_WHITE,
-      text_size: px(26),
-      align_h: align.CENTER_H,
-      align_v: align.CENTER_V,
-      text_style: text_style.NONE,
-      text: 'lon: —',
-    });
-
+    // ---------- координаты от телефона (side: IP-lookup) ----------
+    this.ctext('КООРДИНАТЫ С ТЕЛЕФОНА', 16, 22, 14, COLOR_GRAY);
+    this.statusW = this.ctext('запрашиваю…', 44, 24, 15, COLOR_GRAY);
+    this.latW = this.ctext('lat: —', 78, 32, 24, COLOR_WHITE);
+    this.lonW = this.ctext('lon: —', 114, 32, 24, COLOR_WHITE);
+    this.cityW = this.ctext('', 150, 24, 15, COLOR_GRAY);
+    // тап по статусу — повторный запрос
     try {
-      this.geo = new Geolocation();
-      this.onFix = () => this.updateGeo();
-      this.geo.start();
-      this.geo.onChange(this.onFix);
-      this.updateGeo();
-    } catch (e) {
-      this.setStatus('GPS недоступен');
+      this.statusW.addEventListener(event.CLICK_UP, () => this.requestCoords());
+    } catch (e) {}
+
+    // ---------- дата старта сезона: PICK_DATE ----------
+    this.ctext('ДАТА СТАРТА СЕЗОНА', 186, 22, 14, COLOR_GRAY);
+
+    const saved = this.readSeasonStart();
+    const now = new Date();
+    let y = now.getFullYear();
+    let mo = 4;
+    let dd = 15;
+    const m = /^(\d{1,2})\.(\d{1,2})$/.exec(String(saved).trim());
+    if (m) {
+      dd = parseInt(m[1], 10);
+      mo = parseInt(m[2], 10);
+    }
+    // если дата в этом году уже прошла — селектор откроется на следующий год
+    if (new Date(y, mo - 1, dd).getTime() < new Date(y, now.getMonth(), now.getDate()).getTime()) {
+      y += 1;
     }
 
-    // ---------- сезон: селектор даты ----------
-    scroll.createWidget(widget.TEXT, {
-      x: 0,
+    this.pick = createWidget(widget.PICK_DATE, {
+      x: 0, // x <= 0 — центрируется автоматически
       y: px(220),
-      w: W,
-      h: px(28),
-      color: COLOR_GRAY,
-      text_size: px(18),
-      align_h: align.CENTER_H,
-      align_v: align.CENTER_V,
-      text_style: text_style.NONE,
-      text: 'СЕЗОН',
+      startYear: y - 1,
+      endYear: y + 2,
+      initYear: y,
+      initMonth: mo,
+      initDay: dd,
     });
-    this.dateW = scroll.createWidget(widget.BUTTON, {
-      x: px(40),
-      y: px(258),
-      w: px(400),
-      h: px(72),
-      text_size: px(20),
-      radius: px(30),
+
+    this.dateW = this.ctext('дата старта сезона: ' + (saved || '15.04'), 398, 22, 14, COLOR_GRAY);
+    createWidget(widget.BUTTON, {
+      x: (W - px(220)) / 2,
+      y: px(424),
+      w: px(220),
+      h: px(48),
+      text_size: px(18),
+      radius: px(24),
       normal_color: 0x1c1d21,
       press_color: 0x2a2b30,
-      text: 'Старт сезона: 15.04',
-      click_func: () => this.cycleDate(),
-    });
-    scroll.createWidget(widget.TEXT, {
-      x: 0,
-      y: px(340),
-      w: W,
-      h: px(22),
-      color: COLOR_GRAY,
-      text_size: px(14),
-      align_h: align.CENTER_H,
-      align_v: align.CENTER_V,
-      text_style: text_style.NONE,
-      text: 'нажмите — переключить дату',
+      text: 'СОХРАНИТЬ',
+      click_func: () => this.saveDate(),
     });
 
-    // сколько дней до выбранной даты (для карточки)
-    this.cfg = this.readCfg();
-    this.daysW = scroll.createWidget(widget.TEXT, {
-      x: 0,
-      y: px(380),
-      w: W,
-      h: px(30),
-      color: COLOR_GRAY,
-      text_size: px(16),
-      align_h: align.CENTER_H,
-      align_v: align.CENTER_V,
-      text_style: text_style.NONE,
-      text: 'до старта: ' + this.daysTo(this.cfg.seasonStart) + ' дн.',
-    });
+    this.requestCoords();
   },
 
-  onDestroy() {
-    try {
-      if (this.geo) {
-        this.geo.offChange(this.onFix);
-        this.geo.stop();
-      }
-    } catch (e) {}
+  ctext(t, y, h, size, color) {
+    return createWidget(widget.TEXT, {
+      x: 0,
+      y: px(y),
+      w: W,
+      h: px(h),
+      color,
+      text_size: px(size),
+      align_h: align.CENTER_H,
+      align_v: align.CENTER_V,
+      text_style: text_style.NONE,
+      text: t,
+    });
   },
 
   setStatus(t) {
@@ -154,58 +96,54 @@ Page({
     } catch (e) {}
   },
 
-  updateGeo() {
-    if (this.geo.getStatus() !== 'A') {
-      this.setStatus('ищу спутники… (нужно небо)');
-      return;
-    }
-    this.setStatus('фикс получен');
-    const lat = Math.round(this.geo.getLatitude({ format: 'DD' }) * 100) / 100;
-    const lon = Math.round(this.geo.getLongitude({ format: 'DD' }) * 100) / 100;
-    try {
-      this.latW.setProperty(prop.TEXT, 'lat: ' + lat.toFixed(2));
-      this.lonW.setProperty(prop.TEXT, 'lon: ' + lon.toFixed(2));
-    } catch (e) {}
-  },
-
-  readCfg() {
+  readSeasonStart() {
     try {
       const raw = fs.readFileSync({ path: CFG_FILE, options: { encoding: 'utf8' } });
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed && parsed.seasonStart) return parsed;
+        if (parsed && parsed.seasonStart) return parsed.seasonStart;
       }
     } catch (e) {}
-    return { seasonStart: '15.04' };
+    return '15.04';
   },
 
-  daysTo(seasonStart) {
-    const m = /^(\d{1,2})\.(\d{1,2})$/.exec(String(seasonStart || '').trim());
-    if (!m) return '—';
-    const now = new Date();
-    const target = new Date(now.getFullYear(), parseInt(m[2], 10) - 1, parseInt(m[1], 10));
-    if (target.getTime() < new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) {
-      target.setFullYear(now.getFullYear() + 1);
+  requestCoords() {
+    this.setStatus('запрашиваю…');
+    const builder = getApp()._options.globalData.messageBuilder;
+    builder
+      .request({ method: METHOD_GET_COORDS }, { timeout: 10000 })
+      .then((resp) => {
+        const data = resp && (resp.result || (resp.data && resp.data.result));
+        if (!data || !data.ok) throw new Error((data && data.error) || 'NO_DATA');
+        this.setStatus('IP телефона' + (data.city ? ' · ' + data.city : ''));
+        try {
+          this.latW.setProperty(prop.TEXT, 'lat: ' + data.lat.toFixed(2));
+          this.lonW.setProperty(prop.TEXT, 'lon: ' + data.lon.toFixed(2));
+          this.cityW.setProperty(prop.TEXT, data.city ? 'город: ' + data.city : '');
+        } catch (e) {}
+      })
+      .catch((e) => {
+        this.setStatus('телефон не ответил — тапните здесь');
+        console.log('[riders] coords fail ' + String(e).slice(0, 60));
+      });
+  },
+
+  saveDate() {
+    let d;
+    try {
+      d = this.pick.getProperty(prop.MORE, {});
+    } catch (e) {
+      return;
     }
-    return Math.ceil((target.getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 86400000);
-  },
-
-  cycleDate() {
-    const current = this.cfg.seasonStart || '15.04';
-    const next = nextIn(DATE_PRESETS, current);
-    this.cfg = { seasonStart: next };
-    try {
-      this.dateW.setProperty(prop.TEXT, 'Старт сезона: ' + next);
-    } catch (e) {}
-    try {
-      this.daysW.setProperty(prop.TEXT, 'до старта: ' + this.daysTo(next) + ' дн.');
-    } catch (e) {}
+    if (!d || !d.year || !d.month || !d.day) return;
+    const seasonStart = pad(d.day) + '.' + pad(d.month);
     try {
       fs.writeFileSync({
         path: CFG_FILE,
-        data: JSON.stringify({ seasonStart: next }),
+        data: JSON.stringify({ seasonStart }),
         options: { encoding: 'utf8' },
       });
+      this.dateW.setProperty(prop.TEXT, 'дата старта сезона: ' + seasonStart);
     } catch (e) {}
   },
 });

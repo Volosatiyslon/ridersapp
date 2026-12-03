@@ -10,6 +10,7 @@ export const COLOR_GRAY = 0x8e8e93;
 export const METHOD_GET_DATA = "GET_DATA";
 export const METHOD_GET_CFG = "GET_CFG";
 export const METHOD_SET_CFG = "SET_CFG";
+export const METHOD_GET_COORDS = "GET_COORDS";
 
 // пресеты селекторов настроек на часах
 export const START_PRESETS = ["01.03", "15.03", "01.04", "15.04", "01.05"];
