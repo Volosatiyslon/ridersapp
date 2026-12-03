@@ -1,6 +1,5 @@
 import { createWidget, widget, align, text_style, prop } from '@zos/ui';
 import { px } from '@zos/utils';
-import { back } from '@zos/router';
 import * as fs from '@zos/fs';
 import { COLOR_BG, COLOR_WHITE, COLOR_GRAY } from '../shared/constants';
 
@@ -12,28 +11,37 @@ function pad(n) {
 }
 
 Page({
-  build() {
+  build(params) {
+    // какое поле редактируем: 'start' | 'end' (задаётся с главного экрана)
+    const field = (params && params.field) || getApp()._options.globalData.editField || 'start';
+    this.field = field === 'end' ? 'seasonEnd' : 'seasonStart';
+    const title = this.field === 'seasonEnd' ? 'КОНЕЦ СЕЗОНА' : 'СТАРТ СЕЗОНА';
+
     createWidget(widget.FILL_RECT, { x: 0, y: 0, w: W, h: W, color: COLOR_BG });
 
     createWidget(widget.TEXT, {
       x: 0,
-      y: px(20),
+      y: px(24),
       w: W,
-      h: px(28),
-      color: COLOR_GRAY,
-      text_size: px(18),
+      h: px(30),
+      color: COLOR_WHITE,
+      text_size: px(20),
       align_h: align.CENTER_H,
       align_v: align.CENTER_V,
       text_style: text_style.NONE,
-      text: 'ВЫБОР ДАТЫ СТАРТА СЕЗОНА',
+      text: title,
     });
 
-    // селектор: init — текущая сохранённая дата
-    const saved = this.readSeasonStart();
+    // селектор: init — текущее сохранённое значение поля
+    const saved = this.readField(this.field);
     const now = new Date();
     let y = now.getFullYear();
     let mo = 4;
     let dd = 15;
+    if (this.field === 'seasonEnd') {
+      mo = 10;
+      dd = 15;
+    }
     const m = /^(\d{1,2})\.(\d{1,2})$/.exec(String(saved).trim());
     if (m) {
       dd = parseInt(m[1], 10);
@@ -45,7 +53,7 @@ Page({
 
     this.pick = createWidget(widget.PICK_DATE, {
       x: 0,
-      y: px(80),
+      y: px(90),
       startYear: y - 1,
       endYear: y + 2,
       initYear: y,
@@ -55,7 +63,7 @@ Page({
 
     this.saveW = createWidget(widget.BUTTON, {
       x: px(80),
-      y: px(330),
+      y: px(350),
       w: px(320),
       h: px(64),
       text_size: px(18),
@@ -68,7 +76,7 @@ Page({
 
     createWidget(widget.TEXT, {
       x: 0,
-      y: px(420),
+      y: px(440),
       w: W,
       h: px(24),
       color: COLOR_GRAY,
@@ -80,15 +88,15 @@ Page({
     });
   },
 
-  readSeasonStart() {
+  readField(field) {
     try {
       const raw = fs.readFileSync({ path: CFG_FILE, options: { encoding: 'utf8' } });
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed && parsed.seasonStart) return parsed.seasonStart;
+        if (parsed && parsed[field]) return parsed[field];
       }
     } catch (e) {}
-    return '15.04';
+    return this.field === 'seasonEnd' ? '15.10' : '15.04';
   },
 
   saveDate() {
@@ -99,16 +107,29 @@ Page({
       return;
     }
     if (!d || !d.year || !d.month || !d.day) return;
-    const seasonStart = pad(d.day) + '.' + pad(d.month);
+    const value = pad(d.day) + '.' + pad(d.month);
     try {
+      const cfg = this.readCfgAll();
+      cfg[this.field] = value;
       fs.writeFileSync({
         path: CFG_FILE,
-        data: JSON.stringify({ seasonStart }),
+        data: JSON.stringify(cfg),
         options: { encoding: 'utf8' },
       });
       try {
-        this.saveW.setProperty(prop.TEXT, 'СОХРАНЕНО ' + seasonStart);
+        this.saveW.setProperty(prop.TEXT, 'СОХРАНЕНО ' + value);
       } catch (e) {}
     } catch (e) {}
+  },
+
+  readCfgAll() {
+    try {
+      const raw = fs.readFileSync({ path: CFG_FILE, options: { encoding: 'utf8' } });
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed) return parsed;
+      }
+    } catch (e) {}
+    return {};
   },
 });
