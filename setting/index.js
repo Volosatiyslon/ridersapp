@@ -131,6 +131,8 @@ AppSettingsPage({
         ]),
         textField('Яндекс Погода — API-ключ', cfg.yandexKey, (v) => save({ yandexKey: v.trim() }), 'необязательно'),
         textField('Gismeteo — API-токен', cfg.gismeteoKey, (v) => save({ gismeteoKey: v.trim() }), 'необязательно'),
+        textField('WeatherAPI.com — ключ', cfg.weatherapiKey, (v) => save({ weatherapiKey: v.trim() }), 'необязательно'),
+        textField('OpenWeather — APPID', cfg.openweatherKey, (v) => save({ openweatherKey: v.trim() }), 'необязательно'),
       ]
     );
   },

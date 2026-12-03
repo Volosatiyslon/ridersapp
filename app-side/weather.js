@@ -101,17 +101,8 @@ function seasonInfo(cfg, now) {
 }
 
 // ==================== Локация ====================
-// IP-геолокация по телефону (бесплатно, https, без ключа)
-async function ipGeolocate() {
-  const res = await fetch({ url: 'https://ipwho.is/', method: 'GET' });
-  const j = jsonOf(res);
-  if (j && j.latitude != null && j.longitude != null) {
-    return { lat: j.latitude, lon: j.longitude, city: j.city || '' };
-  }
-  throw new Error('ip geo failed');
-}
-
-// Город по названию через бесплатный geocoder Open-Meteo
+// 'gps' — координаты, полученные часами (приходят в cfg при выборе режима GPS),
+// 'city' — город по названию через бесплатный geocoder Open-Meteo
 async function geocodeCity(name) {
   const url =
     'https://geocoding-api.open-meteo.com/v1/search?count=1&language=ru&format=json&name=' +
@@ -124,12 +115,8 @@ async function geocodeCity(name) {
 }
 
 async function resolveLocation(cfg, cache) {
-  if (cfg.geoAuto) {
-    try {
-      return await ipGeolocate();
-    } catch (e) {
-      // нет IP-гео — падаем на город из настроек
-    }
+  if (cfg.geoMode === 'gps' && cfg.lat != null && cfg.lon != null) {
+    return { lat: cfg.lat, lon: cfg.lon, city: 'GPS' };
   }
   const name = cfg.city || DEFAULT_CFG.city;
   // координаты, сохранённые ранее для этого города
@@ -367,6 +354,118 @@ async function fetchGismeteo(loc, key) {
   return { three, today, tomorrow };
 }
 
+// WeatherAPI.com (зарубежный): бесплатный ключ с weatherapi.com
+async function fetchWeatherApi(loc, key) {
+  const url =
+    'https://api.weatherapi.com/v1/forecast.json?key=' + key +
+    '&q=' + loc.lat + ',' + loc.lon + '&days=2&aqi=no&alerts=no';
+  const res = await fetch({ url, method: 'GET' });
+  const j = jsonOf(res);
+  if (j && j.error) throw new Error('weatherapi: ' + j.error.message);
+
+  const storm = (code) => (code >= 1273 && code <= 1282 ? 97 : 0);
+
+  // прогноз по часам: ближайший к «сейчас + 3 часа»
+  const fc = j.forecast || {};
+  const days = fc.forecastday || [];
+  let three = null;
+  if (j.current && days.length && days[0].hour) {
+    const target = new Date(Date.now() + 3 * 3600 * 1000);
+    const stamp =
+      target.getFullYear() + '-' +
+      ('0' + (target.getMonth() + 1)).slice(-2) + '-' +
+      ('0' + target.getDate()).slice(-2) + ' ' +
+      ('0' + target.getHours()).slice(-2) + ':00';
+    let best = null;
+    for (let i = 0; i < days[0].hour.length; i++) {
+      const h = days[0].hour[i];
+      if (h.time <= stamp) best = h;
+    }
+    const src = best || days[0].hour[0];
+    three = forecastOf(src.temp_c, src.chance_of_rain, storm(src.condition && src.condition.code));
+  }
+
+  const dayWorst = (fd) => {
+    if (!fd) return null;
+    const hours = fd.hour || [];
+    const list = hours.map((h) => ({
+      temp: h.temp_c,
+      prob: h.chance_of_rain,
+      code: storm(h.condition && h.condition.code),
+    }));
+    return list.length ? worstOf(list) : null;
+  };
+
+  const today = dayWorst(days[0]);
+  const tomorrow = dayWorst(days[1]) ||
+    (days[1] && days[1].day
+      ? forecastOf(
+          Math.min(days[1].day.mintemp_c, days[1].day.maxtemp_c),
+          days[1].day.daily_chance_of_rain,
+          storm(days[1].day.condition && days[1].day.condition.code)
+        )
+      : null);
+
+  if (!three && !today) throw new Error('weatherapi: empty');
+  return {
+    three: three || today,
+    today: today || three,
+    tomorrow: tomorrow || today || three,
+  };
+}
+
+// OpenWeather (зарубежный): бесплатный ключ с openweathermap.org/api
+async function fetchOpenWeather(loc, key) {
+  const url =
+    'https://api.openweathermap.org/data/2.5/forecast?lat=' + loc.lat +
+    '&lon=' + loc.lon + '&units=metric&appid=' + key;
+  const res = await fetch({ url, method: 'GET' });
+  const j = jsonOf(res);
+  const list = (j && j.list) || [];
+  if (!list.length) throw new Error('openweather: empty');
+
+  const code = (id) => {
+    id = id | 0;
+    if (id >= 200 && id <= 232) return 97; // гроза
+    if (id === 511 || id >= 522 || (id >= 602 && id <= 622)) return 96; // сильные осадки
+    return 0;
+  };
+  const read = (it) => ({
+    temp: it.main ? it.main.temp : null,
+    prob: it.pop != null ? Math.round(it.pop * 100) : null,
+    code: code(it.weather && it.weather[0] ? it.weather[0].id : 0),
+  });
+
+  const nowStamp = new Date();
+  const pad = (n) => ('0' + n).slice(-2);
+  const nowStr =
+    nowStamp.getFullYear() + '-' + pad(nowStamp.getMonth() + 1) + '-' + pad(nowStamp.getDate()) +
+    ' ' + pad(nowStamp.getHours()) + ':' + pad(nowStamp.getMinutes());
+  const tomorrowStr = new Date(nowStamp.getTime() + 86400000).toISOString().slice(0, 10);
+
+  // три часа: первый слот с временем >= сейчас (слоты по 3 часа)
+  let three = null;
+  let todayList = [];
+  let tomorrowList = [];
+  for (let i = 0; i < list.length; i++) {
+    const it = list[i];
+    const d = String(it.dt_txt || '');
+    if (d >= nowStr && three == null) three = read(it);
+    if (d.slice(0, 10) === nowStr.slice(0, 10)) todayList.push(read(it));
+    else if (d.slice(0, 10) === tomorrowStr) tomorrowList.push(read(it));
+  }
+
+  const today = todayList.length ? worstOf(todayList) : null;
+  const tomorrow = tomorrowList.length ? worstOf(tomorrowList) : today;
+
+  if (!three && !today) throw new Error('openweather: empty');
+  return {
+    three: three || today,
+    today: today || three,
+    tomorrow: tomorrow || today || three,
+  };
+}
+
 // ==================== Сборка ====================
 function mergeSources(sources) {
   const horizons = ['three', 'today', 'tomorrow'];
@@ -419,6 +518,22 @@ async function buildData() {
         console.log('riders side: gismeteo fail ' + (e && e.message ? e.message : String(e)));
       }
     }
+    if (cfg.weatherapiKey) {
+      try {
+        sources.push(await fetchWeatherApi(loc, cfg.weatherapiKey));
+        console.log('riders side: weatherapi ok');
+      } catch (e) {
+        console.log('riders side: weatherapi fail ' + (e && e.message ? e.message : String(e)));
+      }
+    }
+    if (cfg.openweatherKey) {
+      try {
+        sources.push(await fetchOpenWeather(loc, cfg.openweatherKey));
+        console.log('riders side: openweather ok');
+      } catch (e) {
+        console.log('riders side: openweather fail ' + (e && e.message ? e.message : String(e)));
+      }
+    }
 
     if (!sources.length) {
       // нет свежих данных — отдать устаревший кэш, если он есть
@@ -446,6 +561,7 @@ function assemble(cfg, info, cache) {
     seasonEnd: cfg.seasonEnd,
     city: (cache && cache.geoCity) || cfg.city,
     showWeatherOffseason: cfg.showWeatherOffseason !== false,
+    cardMode: cfg.cardMode || 'auto',
     forecasts: [cache.wx.three, cache.wx.today, cache.wx.tomorrow],
   };
 }

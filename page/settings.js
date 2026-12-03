@@ -1,6 +1,8 @@
 import { createWidget, widget, align, text_style, prop } from '@zos/ui';
 import { px } from '@zos/utils';
-import { replace } from '@zos/router';
+import { push, replace } from '@zos/router';
+import { Geolocation } from '@zos/sensor';
+import { setTimeout } from '@zos/timer';
 import {
   COLOR_BG,
   COLOR_WHITE,
@@ -11,10 +13,9 @@ import {
 
 const W = px(480);
 
-// короткие имена, чтобы умещались в узкие кнопки внизу круга
 const CITIES = [
   'Москва',
-  'СПб',
+  'Санкт-Петербург',
   'Казань',
   'Екатеринбург',
   'Новосибирск',
@@ -22,24 +23,19 @@ const CITIES = [
   'Сочи',
   'Владивосток',
 ];
+const START_PRESETS = ['01.03', '15.03', '01.04', '15.04', '01.05'];
+const END_PRESETS = ['15.09', '01.10', '15.10', '31.10'];
+const CARD_MODES = ['auto', 'forecast', 'countdown'];
+const CARD_LABELS = { auto: 'авто', forecast: 'прогноз', countdown: 'отсчёт' };
 
-function centerText(text, y, h, size, color) {
-  return createWidget(widget.TEXT, {
-    x: 0,
-    y: px(y),
-    w: W,
-    h: px(h),
-    color,
-    text_size: px(size),
-    align_h: align.CENTER_H,
-    align_v: align.CENTER_V,
-    text_style: text_style.NONE,
-    text,
-  });
+function nextIn(list, current) {
+  const i = list.indexOf(current);
+  return list[(i + 1) % list.length];
 }
 
 Page({
   build() {
+    this.toolbarSafe = true;
     createWidget(widget.FILL_RECT, { x: 0, y: 0, w: W, h: W, color: COLOR_BG });
     this.loadingW = centerText('Загрузка…', 220, 40, 24, COLOR_GRAY);
 
@@ -86,83 +82,87 @@ Page({
   renderForm(cfg) {
     this.hideLoading();
     this.cfg = cfg;
-    this.state = {
-      showWeatherOffseason: cfg.showWeatherOffseason !== false,
-      geoAuto: !!cfg.geoAuto,
-      city: cfg.city || 'Москва',
-    };
+    centerText('НАСТРОЙКИ', 14, 28, 20, COLOR_WHITE);
 
-    centerText('НАСТРОЙКИ', 20, 28, 20, COLOR_WHITE);
-
-    // тумблеры
-    this.toggleBtn('Погода вне сезона', this.state.showWeatherOffseason, 64, (v) => {
-      this.state.showWeatherOffseason = v;
-      this.save({ showWeatherOffseason: v });
-    });
-    this.toggleBtn('Город по IP телефона', this.state.geoAuto, 122, (v) => {
-      this.state.geoAuto = v;
-      this.save({ geoAuto: v });
-    });
-
-    // города 2x4 — только когда геолокация по IP выключена
-    if (this.state.geoAuto) {
-      centerText('Город определится по IP', 210, 26, 15, COLOR_GRAY);
-      return;
-    }
-
-    centerText('ГОРОД', 188, 20, 14, COLOR_GRAY);
-    const colW = px(120);
-    const rowH = px(42);
-    const gx = (W - colW * 2 - px(12)) / 2;
-    const gy = px(210);
-    CITIES.forEach((city, i) => {
-      const col = i % 2;
-      const row = Math.floor(i / 2);
-      const selected = this.state.city === city;
+    const pill = (text, y, onClick, reload) => {
       createWidget(widget.BUTTON, {
-        x: gx + col * (colW + px(12)),
-        y: gy + row * (rowH + px(8)),
-        w: colW,
-        h: rowH,
-        text_size: px(14),
-        radius: px(12),
-        normal_color: selected ? 0x0a84ff : 0x1c1d21,
+        x: px(64),
+        y: px(y),
+        w: px(352),
+        h: px(48),
+        text_size: px(16),
+        radius: px(24),
+        normal_color: 0x1c1d21,
         press_color: 0x2a2b30,
-        text: city,
+        text,
         click_func: () => {
-          this.state.city = city;
-          this.state.geoAuto = false;
-          this.save({ city, geoAuto: false });
+          onClick();
+          if (reload !== false) replace({ url: 'page/settings' }); // мгновенная перерисовка с новым значением
         },
       });
-    });
+    };
+
+    const on = cfg.showWeatherOffseason !== false;
+    const gps = cfg.geoMode === 'gps';
+    const cardMode = CARD_MODES.indexOf(cfg.cardMode || 'auto') >= 0 ? cfg.cardMode || 'auto' : 'auto';
+
+    pill('Погода вне сезона: ' + (on ? 'ВКЛ' : 'ВЫКЛ'), 52, () =>
+      this.save({ showWeatherOffseason: !on })
+    );
+    pill('Локация: ' + (gps ? 'GPS часов' : 'Город (' + (cfg.city || 'Москва') + ')'), 112, () => {
+      if (gps) {
+        this.save({ geoMode: 'city' });
+      } else {
+        this.acquireGps();
+      }
+    }, false);
+    pill('Старт сезона: ' + (cfg.seasonStart || '15.04'), 172, () =>
+      this.save({ seasonStart: nextIn(START_PRESETS, cfg.seasonStart || '15.04') })
+    );
+    pill('Конец сезона: ' + (cfg.seasonEnd || '15.10'), 232, () =>
+      this.save({ seasonEnd: nextIn(END_PRESETS, cfg.seasonEnd || '15.10') })
+    );
+    pill('Карточка: ' + CARD_LABELS[cardMode], 292, () =>
+      this.save({ cardMode: nextIn(CARD_MODES, cardMode) })
+    );
+    pill('Легенда светофора', 352, () => {
+      push({ url: 'page/legend' });
+    }, false);
+
+    this.hintW = centerText('', 408, 22, 13, 0xff9f0a);
   },
 
-  toggleBtn(label, value, y, onChange) {
-    createWidget(widget.TEXT, {
-      x: px(84),
-      y: px(y),
-      w: px(200),
-      h: px(50),
-      color: COLOR_WHITE,
-      text_size: px(16),
-      align_h: align.LEFT,
-      align_v: align.CENTER_V,
-      text_style: text_style.NONE,
-      text: label,
-    });
-    createWidget(widget.BUTTON, {
-      x: px(296),
-      y: px(y - 2),
-      w: px(104),
-      h: px(52),
-      text_size: px(18),
-      radius: px(14),
-      normal_color: value ? 0x2fbf44 : 0x3a3b40,
-      press_color: 0x2a2b30,
-      text: value ? 'ВКЛ' : 'ВЫКЛ',
-      click_func: () => onChange(!value),
-    });
+  // GPS часов: ждём фикс (до 15 с), координаты округляем до ~10 км (точность «город»)
+  acquireGps() {
+    this.showHint('GPS: поиск спутников…');
+    const geo = new Geolocation();
+    const finish = (lat, lon) => {
+      try {
+        geo.offChange(onFix);
+        geo.stop();
+      } catch (e) {}
+      clearTimeout(timer);
+      if (lat == null) {
+        this.showHint('GPS: нет сигнала, откройте небо');
+        return;
+      }
+      this.save({ geoMode: 'gps', lat: Math.round(lat * 10) / 10, lon: Math.round(lon * 10) / 10, city: 'GPS' });
+    };
+    const onFix = () => {
+      if (geo.getStatus() === 'A') {
+        finish(geo.getLatitude({ format: 'DD' }), geo.getLongitude({ format: 'DD' }));
+      }
+    };
+    const timer = setTimeout(() => finish(null, null), 15000);
+    geo.start();
+    geo.onChange(onFix);
+    onFix();
+  },
+
+  showHint(text) {
+    try {
+      this.hintW.setProperty(prop.TEXT, text || '');
+    } catch (e) {}
   },
 
   save(patch) {

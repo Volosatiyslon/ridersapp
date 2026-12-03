@@ -16,13 +16,18 @@ export const DEFAULT_CFG = {
   city: "Москва",
   lat: 55.7522,
   lon: 37.6156,
-  geoAuto: false,
+  geoMode: "city", // 'city' | 'gps' — координаты берутся с часов
   seasonStart: "15.04",
   seasonEnd: "15.10",
+  showWeatherOffseason: true,
+  cardMode: "auto", // 'auto' | 'forecast' | 'countdown'
   yandexKey: "",
   gismeteoKey: "",
+  weatherapiKey: "",
+  openweatherKey: "",
 };
 
 export const CFG_KEY = "riders_cfg";
 export const CACHE_KEY = "_wx_cache";
 export const CACHE_TTL_MS = 3 * 60 * 60 * 1000; // обновление погоды раз в 3 часа
+export const STALE_MS = 30 * 60 * 1000; // главный экран обновляет данные, если кеш старше

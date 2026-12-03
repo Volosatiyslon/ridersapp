@@ -114,15 +114,21 @@ export function bootCard(w, h, oy) {
 
   let data = null;
   try {
-    data = readCache();
+    const parsed = readCache();
+    if (parsed && parsed.data && parsed.fetchedAt) data = parsed.data; // новый формат-обёртка
+    else if (parsed && parsed.ok) data = parsed; // старый плоский формат
   } catch (e) {
     console.log('[riders] card: cache parse fail');
   }
 
   if (data && data.ok) {
-    console.log('[riders] card: render from cache, state=' + data.state);
-    if (data.state === 'on') renderForecast(data, w, h, oy);
-    else renderCountdown(data, w, h, oy);
+    const mode = data.cardMode || 'auto';
+    console.log('[riders] card: render from cache, state=' + data.state + ' mode=' + mode);
+    if (mode === 'forecast' || (mode === 'auto' && data.state === 'on')) {
+      renderForecast(data, w, h, oy);
+    } else {
+      renderCountdown(data, w, h, oy);
+    }
   } else {
     console.log('[riders] card: render fallback (откройте приложение, чтобы обновить данные)');
     renderFallback(w, h, oy, '');

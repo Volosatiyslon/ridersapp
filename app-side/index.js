@@ -29,7 +29,7 @@ AppSideService({
         const before = readCfg();
         const patch = jsonRpc.params || {};
         const merged = writeCfg(patch);
-        if (merged.city !== before.city || !!merged.geoAuto !== !!before.geoAuto) {
+        if (merged.city !== before.city || !!merged.geoAuto !== !!before.geoAuto || merged.geoMode !== before.geoMode) {
           invalidateCache();
           console.log('riders side: cache invalidated (city/geo changed)');
         }
