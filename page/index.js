@@ -34,26 +34,26 @@ Page({
 
     // ---------- плашки прогноза ----------
     this.tileRects = [];
-    const sqX = (W - px(252)) / 2;
+    const sqX = (W - px(336)) / 2;
     for (let i = 0; i < 3; i++) {
-      const y = px(40) + i * (px(80) + px(8));
+      const y = px(36) + i * (px(106) + px(8));
       this.tileRects.push(
         createWidget(widget.FILL_RECT, {
           x: sqX,
           y: y,
-          w: px(252),
-          h: px(80),
-          radius: px(14),
+          w: px(336),
+          h: px(106),
+          radius: px(16),
           color: GREY_TILE,
         })
       );
       createWidget(widget.TEXT, {
         x: sqX,
         y: y,
-        w: px(252),
-        h: px(80),
+        w: px(336),
+        h: px(106),
         color: COLOR_WHITE,
-        text_size: px(20),
+        text_size: px(24),
         align_h: align.CENTER_H,
         align_v: align.CENTER_V,
         text_style: text_style.NONE,
@@ -64,11 +64,11 @@ Page({
     // строка «до сезона / до конца сезона N дней»
     this.seasonW = createWidget(widget.TEXT, {
       x: 0,
-      y: px(312),
+      y: px(382),
       w: W,
-      h: px(26),
+      h: px(44),
       color: COLOR_WHITE,
-      text_size: px(16),
+      text_size: px(32),
       align_h: align.CENTER_H,
       align_v: align.CENTER_V,
       text_style: text_style.NONE,
@@ -76,7 +76,7 @@ Page({
     });
     this.hintW = createWidget(widget.TEXT, {
       x: 0,
-      y: px(342),
+      y: px(428),
       w: W,
       h: px(20),
       color: COLOR_GRAY,
@@ -88,7 +88,7 @@ Page({
     });
     this.seasonDatesW = createWidget(widget.TEXT, {
       x: 0,
-      y: px(364),
+      y: px(446),
       w: W,
       h: px(20),
       color: 0x6a6b70,
