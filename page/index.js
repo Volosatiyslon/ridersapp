@@ -86,6 +86,18 @@ Page({
       text_style: text_style.NONE,
       text: '',
     });
+    this.seasonDatesW = createWidget(widget.TEXT, {
+      x: 0,
+      y: px(364),
+      w: W,
+      h: px(20),
+      color: 0x6a6b70,
+      text_size: px(11),
+      align_h: align.CENTER_H,
+      align_v: align.CENTER_V,
+      text_style: text_style.NONE,
+      text: '',
+    });
 
     // ---------- кнопки ниже кромки экрана ----------
     const pill = (text, y, onClick) => {
@@ -145,7 +157,8 @@ Page({
   parseDM(s, fallbackMonth, fallbackDay) {
     const m = /^(\d{1,2})\.(\d{1,2})$/.exec(String(s || '').trim());
     if (!m) return { month: fallbackMonth, day: fallbackDay };
-    return { month: parseInt(m[1], 10), day: parseInt(m[2], 10) };
+    // формат ДД.ММ: первым идёт день
+    return { day: parseInt(m[1], 10), month: parseInt(m[2], 10) };
   },
 
   updateSeasonLine() {
@@ -176,6 +189,9 @@ Page({
 
     try {
       this.seasonW.setProperty(prop.TEXT, text);
+      if (this.seasonDatesW) {
+        this.seasonDatesW.setProperty(prop.TEXT, 'сезон: ' + (cfg.seasonStart || '') + ' — ' + (cfg.seasonEnd || ''));
+      }
     } catch (e) {}
   },
 
